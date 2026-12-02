@@ -114,3 +114,7 @@ Pure code work (reading, editing, opening PRs) can keep running in the cloud. Th
 ## Open choices
 
 - Auto-deploy to Vercel from GitHub needs the Vercel GitHub app on `raf3khan/recruit-me`. Until then, deploys stay manual.
+
+## Troubleshooting
+
+- **`dyld: Library not loaded ... libsimdjson` (or any crash from `/opt/homebrew/Cellar/node/...`)**: an older, broken Homebrew `node` is in front of Node 22. Run `brew unlink node && brew link --overwrite --force node@22 && hash -r`, then check `node -v` shows v22.
