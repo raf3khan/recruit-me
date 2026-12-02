@@ -113,7 +113,7 @@ export async function prepareJob(db: Db, user: User, jobId: string, llm: LlmProv
   if (row.pack) return row.pack;
   if (!user.profile) throw new Error("profile_missing");
   const usage = await usageFor(db, user);
-  if (usage.left !== null && usage.left <= 0) throw new LimitReached();
+  if (usage.left <= 0) throw new LimitReached();
 
   const { job } = row;
   const built = await buildApplicationPack(

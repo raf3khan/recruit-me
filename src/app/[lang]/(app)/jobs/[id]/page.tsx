@@ -43,18 +43,15 @@ async function Review({ lang, params }: { lang: Lang; params: Promise<{ id: stri
   );
 
   if (!pack) {
-    const usageLine =
-      usage.limit === null
-        ? t("Plus: unlimited packs", "بلس: تجهيز بلا حدود")
-        : t(
-            `${usage.used} of ${packsCount("en", usage.limit)} used this month`,
-            `استخدمت ${usage.used} من ${packsCount("ar", usage.limit)} هالشهر`,
-            `استخدمتِ ${usage.used} من ${packsCount("ar", usage.limit)} هالشهر`,
-          );
+    const usageLine = t(
+      `${usage.used} of ${packsCount("en", usage.limit)} used this month`,
+      `استخدمت ${usage.used} من ${packsCount("ar", usage.limit)} هالشهر`,
+      `استخدمتِ ${usage.used} من ${packsCount("ar", usage.limit)} هالشهر`,
+    );
     return (
       <>
         {head}
-        <PrepareCard lang={lang} addressForm={user.addressForm} jobId={job.id} usageLine={usageLine} />
+        <PrepareCard lang={lang} addressForm={user.addressForm} jobId={job.id} usageLine={usageLine} plan={user.plan} />
         <details className="card">
           <summary>{t("Job description", "وصف الوظيفة")}</summary>
           <p dir="auto" style={{ whiteSpace: "pre-wrap", marginTop: ".75rem" }} className="small">{job.description}</p>

@@ -302,7 +302,7 @@ export async function notificationsAction(form: FormData) {
 // --- billing -------------------------------------------------------------------
 
 /**
- * Starts a checkout for a Plus plan and sends the user to it. The user id goes
+ * Starts a checkout for a Max plan and sends the user to it. The user id goes
  * into the checkout so the webhook can find them; nothing else from the form is trusted.
  */
 export async function checkoutAction(form: FormData) {
@@ -340,7 +340,7 @@ export async function manageSubscriptionAction(form: FormData) {
   redirect(url);
 }
 
-/** Outside production this switches the plan directly so Plus can be tested without paying. */
+/** Outside production this switches the plan directly so Max can be tested without paying. */
 export async function devSetPlanAction(form: FormData) {
   const lang = langOf(form);
   if (!testMode) return;

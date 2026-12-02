@@ -48,8 +48,8 @@ export function legalDoc(doc: Doc): Section[] {
         heading: { en: "What Wadhifa does", ar: "وش تسوي «وظيفة»" },
         body: [
           {
-            en: "Wadhifa helps job seekers in the GCC prepare applications. You give us your CV and the jobs you're interested in, and our AI prepares a resume and cover letter tailored to each job, plus tips. Free accounts get a limited number of prepared packs each month; the Plus subscription removes the limit and uses a stronger AI model.",
-            ar: "«وظيفة» تساعد الباحثين عن عمل في الخليج على تجهيز طلبات التوظيف. تعطينا سيرتك الذاتية والوظائف اللي تهمّك، ويجهّز الذكاء الاصطناعي سيرة ذاتية وخطاب تقديم مفصّلين على كل وظيفة، مع نصائح. الحساب المجاني له عدد محدود من التجهيزات كل شهر، واشتراك بلس بلا حد ويستخدم نموذج ذكاء اصطناعي أقوى.",
+            en: "Wadhifa helps job seekers in the GCC prepare applications. You give us your CV and the jobs you're interested in, and our AI prepares a resume and cover letter tailored to each job, plus tips. Free accounts get a limited number of prepared packs each month; the Max subscription gives a much larger monthly allowance and uses a stronger AI model.",
+            ar: "«وظيفة» تساعد الباحثين عن عمل في الخليج على تجهيز طلبات التوظيف. تعطينا سيرتك الذاتية والوظائف اللي تهمّك، ويجهّز الذكاء الاصطناعي سيرة ذاتية وخطاب تقديم مفصّلين على كل وظيفة، مع نصائح. الحساب المجاني له عدد محدود من التجهيزات كل شهر، واشتراك ماكس يعطي رصيد شهري أكبر بكثير ويستخدم نموذج ذكاء اصطناعي أقوى.",
           },
           {
             en: "Nothing is sent to an employer without your action. You review every document and decide whether, where and how to send it. We are not a recruitment agency or employer, we don't place candidates, and we don't charge employers.",
@@ -93,16 +93,16 @@ export function legalDoc(doc: Doc): Section[] {
         ],
       },
       {
-        heading: { en: "Plus subscription and payment", ar: "اشتراك بلس والدفع" },
+        heading: { en: "Max subscription and payment", ar: "اشتراك ماكس والدفع" },
         body: [
           { en: PADDLE_EN, ar: PADDLE_AR },
           {
-            en: "Plus renews automatically each month or year until you cancel. Prices are shown before you pay and include any VAT that Paddle charges. You can cancel any time from Plans → Manage subscription; you keep Plus until the end of the period you've paid for. See the Refund Policy for refunds.",
-            ar: "يتجدد اشتراك بلس تلقائياً كل شهر أو سنة لين تلغيه. السعر يظهر لك قبل الدفع ويشمل أي ضريبة قيمة مضافة يحصّلها Paddle. تقدر تلغي متى ما بغيت من الباقات ← إدارة الاشتراك، وتبقى على بلس لين نهاية الفترة المدفوعة. للاسترداد شوف سياسة الاسترداد.",
+            en: "Max renews automatically each month or year until you cancel. Prices are shown before you pay and include any VAT that Paddle charges. You can cancel any time from Plans → Manage subscription; you keep Max until the end of the period you've paid for. See the Refund Policy for refunds.",
+            ar: "يتجدد اشتراك ماكس تلقائياً كل شهر أو سنة لين تلغيه. السعر يظهر لك قبل الدفع ويشمل أي ضريبة قيمة مضافة يحصّلها Paddle. تقدر تلغي متى ما بغيت من الباقات ← إدارة الاشتراك، وتبقى على ماكس لين نهاية الفترة المدفوعة. للاسترداد شوف سياسة الاسترداد.",
           },
           {
-            en: "Free limits and Plus features may change. If we change the price of Plus, we'll tell you before your next renewal.",
-            ar: "حدود الباقة المجانية ومزايا بلس ممكن تتغير. وإذا غيّرنا سعر بلس نبلّغك قبل التجديد الجاي.",
+            en: "Free limits and Max features may change. If we change the price of Max, we'll tell you before your next renewal.",
+            ar: "حدود الباقة المجانية ومزايا ماكس ممكن تتغير. وإذا غيّرنا سعر ماكس نبلّغك قبل التجديد الجاي.",
           },
         ],
       },
@@ -234,8 +234,8 @@ export function legalDoc(doc: Doc): Section[] {
         heading: { en: "14-day money-back guarantee", ar: "ضمان استرداد خلال 14 يوم" },
         body: [
           {
-            en: "If you're not happy with Plus, ask for a full refund within 14 days of any payment, whether it's your first payment or a renewal. No reason needed.",
-            ar: "إذا ما عجبك اشتراك بلس، اطلب استرداد المبلغ كامل خلال 14 يوم من أي دفعة، سواء كانت أول دفعة أو تجديد، وبدون ما تذكر سبب.",
+            en: "If you're not happy with Max, ask for a full refund within 14 days of any payment, whether it's your first payment or a renewal. No reason needed.",
+            ar: "إذا ما عجبك اشتراك ماكس، اطلب استرداد المبلغ كامل خلال 14 يوم من أي دفعة، سواء كانت أول دفعة أو تجديد، وبدون ما تذكر سبب.",
           },
         ],
       },
@@ -253,8 +253,8 @@ export function legalDoc(doc: Doc): Section[] {
         heading: { en: "Cancelling", ar: "إلغاء الاشتراك" },
         body: [
           {
-            en: "You can cancel any time from Plans → Manage subscription. Cancelling stops future renewals; you keep Plus until the end of the period you've paid for. After 14 days, payments for the current period aren't refunded, except where the law requires.",
-            ar: "تقدر تلغي متى ما بغيت من الباقات ← إدارة الاشتراك. الإلغاء يوقف التجديدات الجاية، وتبقى على بلس لين نهاية الفترة المدفوعة. وبعد 14 يوم ما يُسترد مبلغ الفترة الحالية، إلا إذا تطلّب النظام ذلك.",
+            en: "You can cancel any time from Plans → Manage subscription. Cancelling stops future renewals; you keep Max until the end of the period you've paid for. After 14 days, payments for the current period aren't refunded, except where the law requires.",
+            ar: "تقدر تلغي متى ما بغيت من الباقات ← إدارة الاشتراك. الإلغاء يوقف التجديدات الجاية، وتبقى على ماكس لين نهاية الفترة المدفوعة. وبعد 14 يوم ما يُسترد مبلغ الفترة الحالية، إلا إذا تطلّب النظام ذلك.",
           },
         ],
       },

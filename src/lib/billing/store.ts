@@ -5,7 +5,7 @@ import { grantsPaidAccess, type SubscriptionEvent } from "./types";
 
 /**
  * Applies a verified subscription event: saves the subscription and moves the
- * user to Plus or back to Free. Late or repeated events (same or older
+ * user to Max (stored as "plus") or back to Free. Late or repeated events (same or older
  * occurred_at) are skipped. Returns false when skipped or the user is gone.
  */
 export async function applySubscriptionEvent(db: Db, event: SubscriptionEvent): Promise<boolean> {

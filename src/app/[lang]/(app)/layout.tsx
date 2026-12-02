@@ -25,16 +25,10 @@ async function MeterCard({ lang }: { lang: Lang }) {
   if (!user) return null;
   const t = translator(lang, user.addressForm);
   const usage = await usageFor(await getDb(), user);
-  if (usage.limit === null)
-    return (
-      <div className="meter-card">
-        <b>{t("Plus plan", "باقة بلس")}</b>
-        <span>{t("Unlimited packs", "تجهيز بلا حدود")}</span>
-      </div>
-    );
+  const max = usage.plan === "plus";
   return (
     <div className="meter-card">
-      <b>{t("Free plan", "الباقة المجانية")}</b>
+      <b>{max ? t("Max plan", "باقة ماكس") : t("Free plan", "الباقة المجانية")}</b>
       <span>
         {t(
           `${usage.used} of ${packsCount("en", usage.limit)} used this month`,
@@ -45,9 +39,11 @@ async function MeterCard({ lang }: { lang: Lang }) {
       <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={usage.limit} aria-valuenow={usage.used}>
         <span style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }} />
       </div>
-      <Link className="btn-text" href={`/${lang}/plans`} style={{ justifySelf: "start", padding: 0 }}>
-        {t("Go Plus", "ترقية لبلس")}
-      </Link>
+      {!max && (
+        <Link className="btn-text" href={`/${lang}/plans`} style={{ justifySelf: "start", padding: 0 }}>
+          {t("Go Max", "ترقية لماكس")}
+        </Link>
+      )}
     </div>
   );
 }

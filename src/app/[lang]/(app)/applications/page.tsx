@@ -89,7 +89,7 @@ async function Applications({ lang }: { lang: Lang }) {
           ))}
         </div>
       </div>
-      <p className="small muted">{t("Update the status when you hear back. Reading replies from your inbox comes with Plus later.", "حدّث الحالة لما يوصلك رد. قراءة الردود من بريدك تجي مع بلس لاحقاً.", "حدّثي الحالة لما يوصلك رد. قراءة الردود من بريدك تجي مع بلس لاحقاً.")}</p>
+      <p className="small muted">{t("Update the status when you hear back. Reading replies from your inbox comes with Max later.", "حدّث الحالة لما يوصلك رد. قراءة الردود من بريدك تجي مع ماكس لاحقاً.", "حدّثي الحالة لما يوصلك رد. قراءة الردود من بريدك تجي مع ماكس لاحقاً.")}</p>
     </>
   );
 }

@@ -65,7 +65,7 @@ async function Account({ lang }: { lang: Lang }) {
           </a>
           <Link className="item" href={`/${lang}/plans`}>
             <Icon name="star" />
-            <span className="grow"><b>{t("Plan", "الباقة")}</b><span className="small muted">{user.plan === "plus" ? t("Plus", "بلس") : t("Free", "مجانية")}</span></span>
+            <span className="grow"><b>{t("Plan", "الباقة")}</b><span className="small muted">{user.plan === "plus" ? t("Max", "ماكس") : t("Free", "مجانية")}</span></span>
             <span className="chev"><Icon name="chev" /></span>
           </Link>
           <form action={logoutAction}>
