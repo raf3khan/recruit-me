@@ -4,22 +4,40 @@ Today the app is built in cloud sessions: each thread clones the repo, works on 
 
 Nothing in the app needs to change to run locally. Without `DATABASE_URL` it uses an embedded Postgres (PGlite) in `.data/pglite`, and without `ANTHROPIC_API_KEY` it uses the mock model.
 
-## 1. Install once
+## 1. Install once (macOS)
 
-| Tool | Why | How |
-|---|---|---|
-| Node.js 22 LTS | runs the app (the repo is tested on 22) | [nodejs.org](https://nodejs.org) installer, or `nvm install 22` / `fnm install 22` |
-| Git | clone and branches | macOS: `xcode-select --install`. Windows: Git for Windows, or work inside WSL (Ubuntu) |
-| GitHub CLI (`gh`) | clone the private repo, open PRs | [cli.github.com](https://cli.github.com), then `gh auth login` |
-| Claude Code | the same agent you use in threads, running in the repo | macOS/Linux/WSL: `curl -fsSL https://claude.ai/install.sh \| bash`. Windows PowerShell: `irm https://claude.ai/install.ps1 \| iex` |
-| Claude desktop app | Remote Control, so project threads can run builds on your computer | [claude.ai/download](https://claude.ai/download) |
-| Vercel CLI (optional) | redeploy the hosted test site | `npm i -g vercel`, then `vercel login` |
+Open **Terminal** and run these one block at a time.
 
-On Windows, WSL is the smoother path: PGlite, Playwright and the shell scripts in this repo all assume a Unix shell.
+```bash
+# Apple's command line tools (git, compilers). A window pops up; click Install.
+xcode-select --install
+
+# Homebrew, the Mac package manager. Follow the two "Next steps" lines it prints at the end
+# (they add brew to your PATH), then open a new Terminal window.
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+# Node.js 22 (the version the repo runs on) and the GitHub CLI
+brew install node@22 gh
+brew link --overwrite --force node@22
+node -v                     # should print v22.x
+
+# Sign in to GitHub (choose GitHub.com, HTTPS, and log in with a browser)
+gh auth login
+
+# Claude Code
+curl -fsSL https://claude.ai/install.sh | bash
+claude --version
+
+# Optional: Vercel CLI, to redeploy the hosted test site
+npm i -g vercel && vercel login
+```
+
+Also install the **Claude desktop app** from [claude.ai/download](https://claude.ai/download). You need it for Remote Control (step 6).
 
 ## 2. Get the code
 
 ```bash
+mkdir -p ~/code && cd ~/code      # any folder works; this guide uses ~/code
 gh repo clone raf3khan/recruit-me
 cd recruit-me
 npm ci
@@ -53,7 +71,7 @@ To try it on your phone over home Wi-Fi:
 npm run dev -- -H 0.0.0.0
 ```
 
-Then open `http://<your computer's local IP>:3000/ar` on the phone. If Next.js warns about a blocked cross-origin dev request, add that address to `allowedDevOrigins` in `next.config.ts` (local only, do not commit it).
+Find your Mac's address with `ipconfig getifaddr en0` (it looks like `192.168.1.23`), then open `http://<that address>:3000/ar` on the phone. If macOS asks whether `node` may accept incoming connections, click Allow. If Next.js warns about a blocked cross-origin dev request, add that address to `allowedDevOrigins` in `next.config.ts` (local only, do not commit it).
 
 Checks, the same ones a pull request needs:
 
@@ -95,5 +113,4 @@ Pure code work (reading, editing, opening PRs) can keep running in the cloud. Th
 
 ## Open choices
 
-- Your operating system decides step 1 (macOS vs Windows with WSL). Tell a thread which one, and it can give you exact commands.
 - Auto-deploy to Vercel from GitHub needs the Vercel GitHub app on `raf3khan/recruit-me`. Until then, deploys stay manual.
