@@ -59,7 +59,7 @@ export async function requestCodeAction(_prev: FormState, form: FormData): Promi
   const lang = langOf(form);
   const t = translator(lang);
   const phone = normalizePhone(String(form.get("phone") ?? ""));
-  if (!phone) return { error: t("Enter a Gulf mobile number, for example 05X XXX XXXX.", "اكتب رقم جوال خليجي، مثل 05X XXX XXXX.") };
+  if (!phone) return { error: t("Enter a Gulf mobile number, for example 05X\u00a0XXX\u00a0XXXX.", "اكتب رقم جوال خليجي صحيح، مثل: 05X\u00a0XXX\u00a0XXXX") };
   if (form.get("agree") !== "on")
     return { error: t("Please agree to the terms and privacy policy to continue.", "للمتابعة لازم الموافقة على الشروط وسياسة الخصوصية.") };
   const result = await requestCode(await getDb(), phone, getSmsSender());
@@ -302,7 +302,7 @@ export async function notificationsAction(form: FormData) {
 // --- billing -------------------------------------------------------------------
 
 /**
- * Starts a checkout for a Plus plan and sends the user to it. The user id goes
+ * Starts a checkout for a Max plan and sends the user to it. The user id goes
  * into the checkout so the webhook can find them; nothing else from the form is trusted.
  */
 export async function checkoutAction(form: FormData) {
@@ -340,7 +340,7 @@ export async function manageSubscriptionAction(form: FormData) {
   redirect(url);
 }
 
-/** Outside production this switches the plan directly so Plus can be tested without paying. */
+/** Outside production this switches the plan directly so Max can be tested without paying. */
 export async function devSetPlanAction(form: FormData) {
   const lang = langOf(form);
   if (!testMode) return;

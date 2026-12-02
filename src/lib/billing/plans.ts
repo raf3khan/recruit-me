@@ -1,8 +1,8 @@
 /**
  * Paid plans, all from the environment so pricing can change without a code change.
  *
- * PADDLE_PRICE_PLUS_MONTHLY        Paddle price id (pri_...) for Plus, monthly
- * PADDLE_PRICE_PLUS_YEARLY         Paddle price id for Plus, yearly (the plan is hidden without it)
+ * PADDLE_PRICE_PLUS_MONTHLY        Paddle price id (pri_...) for Max ($13), monthly
+ * PADDLE_PRICE_PLUS_YEARLY         Paddle price id for Max, yearly (the plan is hidden without it)
  * PLAN_PLUS_MONTHLY_DISPLAY_PRICE  price shown on the plans page, e.g. "$12.99"
  * PLAN_PLUS_YEARLY_DISPLAY_PRICE   (Paddle's checkout always shows the real, localised price)
  *

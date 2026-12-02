@@ -21,14 +21,15 @@ async function Assistant({ lang }: { lang: Lang }) {
   const due = apps.filter((a) => needsFollowUp(a.application));
   const first = (user.profile?.fullName ?? "").split(/\s+/)[0];
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Asia/Riyadh" }).format(new Date()));
-  const hello = hour < 12 ? t("Good morning", "صباح الخير") : t("Good evening", "مساء الخير");
+  const hello = hour < 12 ? t("Good morning", "صباح الخير") : hour < 17 ? t("Good afternoon", "مساء الخير") : t("Good evening", "مساء الخير");
+  const skyEmoji = hour >= 5 && hour < 17 ? "☀️" : "🌙";
 
   return (
     <>
       <div className="chat" aria-live="polite">
         <div className="msg them">
           {hello}
-          {first ? ` ${first}` : ""} ☀️{" "}
+          {first ? ` ${first}` : ""} {skyEmoji}{" "}
           {jobs.length === 0
             ? t("Add a job you found and I'll prepare your resume and letter for it.", "أضف أي وظيفة لقيتها وأجهّز لك السيرة والخطاب لها.", "أضيفي أي وظيفة لقيتيها وأجهّز لك السيرة والخطاب لها.")
             : ready.length > 0

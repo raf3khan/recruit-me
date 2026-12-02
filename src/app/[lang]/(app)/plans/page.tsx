@@ -1,9 +1,9 @@
 import { isTestMode } from "@/lib/mode";
 import { Page } from "@/components/page";
 import { requireUser } from "@/lib/auth/current";
-import { FREE_MONTHLY_PACKS, usageFor } from "@/lib/app/usage";
+import { PLAN_LIMITS, usageFor } from "@/lib/app/usage";
 import { getDb } from "@/lib/db";
-import { isLang, packsCount, translator, type Lang } from "@/lib/i18n";
+import { emailsCount, isLang, packsCount, translator, type Lang } from "@/lib/i18n";
 import { getBillingProvider, latestSubscription, plansFor } from "@/lib/billing";
 import { checkoutAction, devSetPlanAction, manageSubscriptionAction } from "../../actions";
 
@@ -23,8 +23,8 @@ async function Plans({ lang, searchParams }: { lang: Lang; searchParams: PagePro
       {billing === "success" && (
         <p className="card" role="status">
           {t(
-            "Thanks for subscribing! Plus switches on as soon as the payment is confirmed, usually within a minute.",
-            "شكراً لاشتراكك! تتفعّل بلس أول ما يتأكد الدفع، عادةً خلال دقيقة.",
+            "Thanks for subscribing! Max switches on as soon as the payment is confirmed, usually within a minute.",
+            "شكراً لاشتراكك! تتفعّل ماكس أول ما يتأكد الدفع، عادةً خلال دقيقة.",
           )}
         </p>
       )}
@@ -34,47 +34,42 @@ async function Plans({ lang, searchParams }: { lang: Lang; searchParams: PagePro
         </p>
       )}
       <div className="card" style={{ display: "grid", gap: ".5rem" }}>
-        <b>{plus ? t("You're on Plus", "أنت على باقة بلس", "أنتِ على باقة بلس") : t("Your allowance this month", "رصيدك هالشهر")}</b>
-        {usage.limit === null ? (
-          <span>{t("Unlimited packs", "تجهيز بلا حدود")}</span>
-        ) : (
-          <>
-            <span>
-              {t(
-                `${usage.used} of ${packsCount("en", usage.limit)} used`,
-                `استخدمت ${usage.used} من ${packsCount("ar", usage.limit)}`,
-                `استخدمتِ ${usage.used} من ${packsCount("ar", usage.limit)}`,
-              )}
-            </span>
-            <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={usage.limit} aria-valuenow={usage.used}>
-              <span style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }} />
-            </div>
-            <span className="small muted">{t("Resets on the 1st of each month.", "يتجدد الرصيد أول كل شهر.")}</span>
-          </>
-        )}
+        <b>{plus ? t("You're on Max", "أنت على باقة ماكس", "أنتِ على باقة ماكس") : t("Your allowance this month", "رصيدك هالشهر")}</b>
+        <span>
+          {t(
+            `${usage.used} of ${packsCount("en", usage.limit)} used`,
+            `استخدمت ${usage.used} من ${packsCount("ar", usage.limit)}`,
+            `استخدمتِ ${usage.used} من ${packsCount("ar", usage.limit)}`,
+          )}
+        </span>
+        <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={usage.limit} aria-valuenow={usage.used}>
+          <span style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }} />
+        </div>
+        <span className="small muted">{t("Resets on the 1st of each month.", "يتجدد الرصيد أول كل شهر.")}</span>
       </div>
       <div className="grid2">
         <div className="plan">
           <h2>{t("Free", "مجانية")}</h2>
           <div className="price">{t("Free forever", "مجاناً دائماً")}</div>
           <ul>
-            <li>{t(`${packsCount("en", FREE_MONTHLY_PACKS)} a month (resume + letter)`, `${packsCount("ar", FREE_MONTHLY_PACKS)} بالشهر (سيرة + خطاب)`)}</li>
+            <li>{t(`${packsCount("en", PLAN_LIMITS.free.packs)} a month (resume + letter)`, `${packsCount("ar", PLAN_LIMITS.free.packs)} بالشهر (سيرة + خطاب)`)}</li>
+            <li>{t(`${emailsCount("en", PLAN_LIMITS.free.emails)} to hiring managers a month (coming soon)`, `${emailsCount("ar", PLAN_LIMITS.free.emails)} لمسؤولي التوظيف بالشهر (قريباً)`)}</li>
             <li>{t("Tips for every application", "نصائح لكل تقديم")}</li>
             <li>{t("Application tracker and follow-up reminders", "متابعة التقديمات وتذكير بالمتابعة")}</li>
           </ul>
         </div>
         <div className="plan best">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <h2>{t("Plus", "بلس")}</h2>
+            <h2>{t("Max", "ماكس")}</h2>
             <span className="tag plus">{t("Most useful", "الأكثر فائدة")}</span>
           </div>
           <div className="price">
-            {monthly?.displayPrice ?? t("SAR 49", "49 ريال")} <small>{t("/ month", "/ شهرياً")}</small>
+            {monthly?.displayPrice ?? "$13"} <small>{t("/ month", "/ شهرياً")}</small>
           </div>
           <ul>
-            <li>{t("Unlimited packs", "تجهيز بلا حدود")}</li>
+            <li>{t(`${packsCount("en", PLAN_LIMITS.plus.packs)} a month`, `${packsCount("ar", PLAN_LIMITS.plus.packs)} بالشهر`)}</li>
+            <li>{t(`${emailsCount("en", PLAN_LIMITS.plus.emails)} to hiring managers a month, from your inbox (coming soon)`, `${emailsCount("ar", PLAN_LIMITS.plus.emails)} لمسؤولي التوظيف بالشهر من بريدك (قريباً)`)}</li>
             <li>{t("Sharper writing with a stronger model", "كتابة أدق بنموذج أقوى")}</li>
-            <li>{t("Email the hiring manager from your inbox (coming soon)", "إيميل لمسؤول التوظيف من بريدك (قريباً)")}</li>
           </ul>
           {plus ? (
             subscription ? (
@@ -115,13 +110,12 @@ async function Plans({ lang, searchParams }: { lang: Lang; searchParams: PagePro
           )}
         </div>
       </div>
-      <p className="small muted" style={{ textAlign: "center" }}>{t("Prices and limits are placeholders until launch.", "الأسعار والحدود مبدئية لين الإطلاق.")}</p>
       {isTestMode() && (
         <form action={devSetPlanAction} className="dev" style={{ display: "flex", gap: ".6rem", alignItems: "center", flexWrap: "wrap" }}>
           <input type="hidden" name="lang" value={lang} />
           <input type="hidden" name="plan" value={plus ? "free" : "plus"} />
           {t("Development only: switch plan without paying.", "للتطوير فقط: غيّر الباقة بدون دفع.")}
-          <button className="btn-text">{plus ? t("Switch back to Free", "ارجع للمجانية") : t("Switch to Plus for testing", "حوّل لبلس للتجربة")}</button>
+          <button className="btn-text">{plus ? t("Switch back to Free", "ارجع للمجانية") : t("Switch to Max for testing", "حوّل لماكس للتجربة")}</button>
         </form>
       )}
     </>

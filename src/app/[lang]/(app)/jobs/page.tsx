@@ -33,20 +33,18 @@ async function Jobs({ lang }: { lang: Lang }) {
             "الصقي أي وظيفة لقيتيها. نجهّز لها سيرة وخطاب، وأنتِ تراجعين وترسلين.",
           )}
         </p>
-        {usage.limit !== null && (
-          <div style={{ maxWidth: "20rem", display: "grid", gap: ".35rem" }}>
-            <span className="small">
-              {t(
-                `${usage.used} of ${packsCount("en", usage.limit)} used this month`,
-                `استخدمت ${usage.used} من ${packsCount("ar", usage.limit)} هالشهر`,
-                `استخدمتِ ${usage.used} من ${packsCount("ar", usage.limit)} هالشهر`,
-              )}
-            </span>
-            <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={usage.limit} aria-valuenow={usage.used}>
-              <span style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }} />
-            </div>
+        <div style={{ maxWidth: "20rem", display: "grid", gap: ".35rem" }}>
+          <span className="small">
+            {t(
+              `${usage.used} of ${packsCount("en", usage.limit)} used this month`,
+              `استخدمت ${usage.used} من ${packsCount("ar", usage.limit)} هالشهر`,
+              `استخدمتِ ${usage.used} من ${packsCount("ar", usage.limit)} هالشهر`,
+            )}
+          </span>
+          <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={usage.limit} aria-valuenow={usage.used}>
+            <span style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }} />
           </div>
-        )}
+        </div>
       </div>
 
       {rows.length > 0 && (

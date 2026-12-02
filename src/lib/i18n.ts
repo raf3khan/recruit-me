@@ -36,6 +36,9 @@ export const jobsCount = (lang: Lang, n: number) =>
 export const packsCount = (lang: Lang, n: number) =>
   lang === "en" ? `${n} pack${n === 1 ? "" : "s"}` : countAr(n, "تجهيز واحد", "تجهيزين", "تجهيزات", "تجهيز");
 
+export const emailsCount = (lang: Lang, n: number) =>
+  lang === "en" ? `${n} email${n === 1 ? "" : "s"}` : countAr(n, "إيميل واحد", "إيميلين", "إيميلات", "إيميل");
+
 /** Whole days between `from` and now. */
 export const daysSince = (from: Date, now = new Date()) => Math.floor((now.getTime() - from.getTime()) / 86400000);
 

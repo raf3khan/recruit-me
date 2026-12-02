@@ -120,7 +120,7 @@ describe("subscription events", () => {
   });
   const planOf = async () => (await db.select().from(users).where(eq(users.id, userId)))[0].plan;
 
-  it("moves the user to Plus, keeps Plus while past due, and back to Free when canceled", async () => {
+  it("moves the user to Max, keeps Max while past due, and back to Free when canceled", async () => {
     expect(await applySubscriptionEvent(db, event("active", "2026-11-22T10:00:00Z"))).toBe(true);
     expect(await planOf()).toBe("plus");
     await applySubscriptionEvent(db, event("past_due", "2026-11-23T10:00:00Z"));

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import type { User } from "@/lib/db/schema";
-import { translator, type Lang } from "@/lib/i18n";
+import { PLAN_LIMITS } from "@/lib/plan-limits";
+import { packsCount, translator, type Lang } from "@/lib/i18n";
 import type { AddressForm, CoverLetter } from "@/lib/tailoring/schemas";
 import { prepareAction, saveLetterAction, sendAction, skipAction, type FormState } from "../../../actions";
 
@@ -39,28 +40,33 @@ function SheetHead({ title, onClose, closeLabel }: { title: string; onClose: () 
 export function Paywall({ lang, addressForm, reason, onClose }: { lang: Lang; addressForm: AddressForm; reason: string; onClose: () => void }) {
   const t = translator(lang, addressForm);
   return (
-    <Sheet label={t("Go Plus", "الترقية")} onClose={onClose}>
-      <SheetHead title={t("This is part of Plus", "هذي الميزة في بلس")} onClose={onClose} closeLabel={t("Close", "إغلاق")} />
+    <Sheet label={t("Go Max", "الترقية")} onClose={onClose}>
+      <SheetHead title={t("Get more with Max", "تبي أكثر؟ جرّب ماكس", "تبين أكثر؟ جرّبي ماكس")} onClose={onClose} closeLabel={t("Close", "إغلاق")} />
       <div className="hero-card" style={{ background: "var(--lilac)" }}>
         <b>{reason}</b>
         <span className="small">
-          {t("Plus gives you unlimited packs, email from your inbox and sharper writing.", "بلس يعطيك تجهيز بلا حدود، وإرسال إيميل من بريدك، وكتابة أدق.")}
+          {t(
+            `Max gives you ${packsCount("en", PLAN_LIMITS.plus.packs)} a month and sharper writing, for $13 a month.`,
+            `ماكس يعطيك ${packsCount("ar", PLAN_LIMITS.plus.packs)} بالشهر وكتابة أدق، بـ 13 دولار شهرياً.`,
+          )}
         </span>
       </div>
       <Link className="btn btn-cta btn-block" href={`/${lang}/plans`}>
         <span className="ic"><Icon name="star" /></span>
-        {t("See Plus", "شوف بلس", "شوفي بلس")}
+        {t("See Max", "شوف ماكس", "شوفي ماكس")}
       </Link>
       <button type="button" className="btn-text" onClick={onClose}>{t("Not now", "مو الحين")}</button>
     </Sheet>
   );
 }
 
-export function PrepareCard({ lang, addressForm, jobId, usageLine }: { lang: Lang; addressForm: AddressForm; jobId: string; usageLine: string }) {
+export function PrepareCard({ lang, addressForm, jobId, usageLine, plan }: { lang: Lang; addressForm: AddressForm; jobId: string; usageLine: string; plan: User["plan"] }) {
   const t = translator(lang, addressForm);
   const [state, action, pending] = useActionState<FormState, FormData>(prepareAction, null);
   const [closed, setClosed] = useState(0);
-  const showPaywall = state?.limit && closed === 0;
+  // Max is the top plan: at its limit there is nothing to upgrade to, so say when it resets instead.
+  const maxedOut = state?.limit && plan === "plus";
+  const showPaywall = state?.limit && !maxedOut && closed === 0;
   return (
     <form action={(f) => { setClosed(0); action(f); }} className="card" style={{ textAlign: "center", display: "grid", gap: ".7rem", justifyItems: "center" }}>
       <input type="hidden" name="lang" value={lang} />
@@ -72,6 +78,11 @@ export function PrepareCard({ lang, addressForm, jobId, usageLine }: { lang: Lan
       </p>
       <p className="small">{usageLine}</p>
       {state?.error && <p className="error" role="alert">{state.error}</p>}
+      {maxedOut && (
+        <p className="error" role="alert">
+          {t("You've used all your packs this month. They reset on the 1st.", "استخدمت كل رصيدك هالشهر. يتجدد أول الشهر.", "استخدمتِ كل رصيدك هالشهر. يتجدد أول الشهر.")}
+        </p>
+      )}
       <button className="btn btn-cta" disabled={pending}>
         <span className="ic">{pending ? <span className="spin" /> : <Icon name="spark" />}</span>
         {pending ? t("Preparing…", "نجهّز…") : t("Prepare", "جهّز", "جهّزي")}
@@ -102,7 +113,7 @@ export function JobActions(props: {
   sent: boolean;
   resume: ReactNode;
 }) {
-  const { lang, addressForm, jobId, jobUrl, company, plan, letter, fullName, sent } = props;
+  const { lang, addressForm, jobId, jobUrl, company, letter, fullName, sent } = props;
   const t = translator(lang, addressForm);
   const [tab, setTab] = useState<"resume" | "letter">("resume");
   const [sheet, setSheet] = useState<null | "send" | "paywall">(null);
@@ -223,18 +234,14 @@ export function JobActions(props: {
                 <span className="small muted" style={{ display: "block" }}>{t("and apply yourself", "وقدّم بنفسك", "وقدّمي بنفسك")}</span>
               </span>
             </button>
-            <button
-              type="button"
-              className="option"
-              aria-pressed={method === "email"}
-              onClick={() => (plan === "plus" ? setMethod("email") : setSheet("paywall"))}
-            >
-              <span className="oi"><Icon name={plan === "plus" ? "mail" : "lock"} /></span>
+            {/* Free gets 3 emails a month and Max 60 (PLAN_LIMITS) once emailing is built; until then it's shown as coming soon. */}
+            <button type="button" className="option" disabled aria-disabled="true">
+              <span className="oi"><Icon name="mail" /></span>
               <span style={{ flex: 1 }}>
                 <b>{t("Email the hiring manager", "إيميل لمسؤول التوظيف")}</b>
                 <span className="small muted" style={{ display: "block" }}>{t("From your own inbox. Coming soon.", "من بريدك أنت. قريباً.")}</span>
               </span>
-              <span className="tag plus">{t("Plus", "بلس")}</span>
+              <span className="tag">{t("Soon", "قريباً")}</span>
             </button>
             {sendError && <p className="error" role="alert">{sendError}</p>}
             <button className="btn btn-cta btn-block" disabled={sending || method === "email"}>
@@ -249,7 +256,7 @@ export function JobActions(props: {
         <Paywall
           lang={lang}
           addressForm={addressForm}
-          reason={t("Emailing from your inbox is part of Plus.", "الإرسال بالإيميل من بريدك متاح في بلس.")}
+          reason={t("You've used all your emails this month.", "استخدمت كل إيميلاتك هالشهر.", "استخدمتِ كل إيميلاتك هالشهر.")}
           onClose={() => setSheet(null)}
         />
       )}

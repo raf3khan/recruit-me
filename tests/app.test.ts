@@ -5,7 +5,7 @@ import { createSession, deleteSession, userForToken } from "@/lib/auth/session";
 import type { SmsSender } from "@/lib/auth/sms";
 import { fitLevel } from "@/lib/app/fit";
 import * as service from "@/lib/app/service";
-import { FREE_MONTHLY_PACKS, monthStart, usageFor } from "@/lib/app/usage";
+import { FREE_MONTHLY_PACKS, MAX_MONTHLY_PACKS, PLAN_LIMITS, monthStart, usageFor } from "@/lib/app/usage";
 import { openDb, type Db } from "@/lib/db";
 import { applications, jobs, packs, users, type User } from "@/lib/db/schema";
 import { countAr, daysAgo, translator } from "@/lib/i18n";
@@ -129,7 +129,7 @@ describe("packs and the free limit", () => {
     expect((await usageFor(db, user)).used).toBe(1);
   });
 
-  it("stops free users at the monthly limit and lets Plus users through", async () => {
+  it("stops free users at the monthly limit and lets Max users through", async () => {
     const user = await onboarded();
     for (let i = 0; i < FREE_MONTHLY_PACKS; i++) {
       const job = await service.addJob(db, user, SAMPLE_JOB);
@@ -140,6 +140,11 @@ describe("packs and the free limit", () => {
     await service.setPlan(db, user, "plus");
     const plus = { ...user, plan: "plus" as const };
     await expect(service.prepareJob(db, plus, extra.id, new MockProvider())).resolves.toBeTruthy();
+    expect(await usageFor(db, plus)).toEqual({ plan: "plus", used: FREE_MONTHLY_PACKS + 1, limit: MAX_MONTHLY_PACKS, left: MAX_MONTHLY_PACKS - FREE_MONTHLY_PACKS - 1 });
+  });
+
+  it("uses the agreed monthly limits: Free 5 packs + 3 emails, Max 100 packs + 60 emails", () => {
+    expect(PLAN_LIMITS).toEqual({ free: { packs: 5, emails: 3 }, plus: { packs: 100, emails: 60 } });
   });
 
   it("resets the count at the start of the month in Riyadh time", () => {
@@ -159,7 +164,7 @@ describe("packs and the free limit", () => {
 });
 
 describe("sending and privacy", () => {
-  it("records a send only after preparing, and email needs Plus", async () => {
+  it("records a send only after preparing, and email needs Max", async () => {
     const user = await onboarded();
     const job = await service.addJob(db, user, SAMPLE_JOB);
     await expect(service.markSent(db, user, job.id, "site")).rejects.toThrow("not_prepared");

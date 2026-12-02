@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { Icon } from "@/components/icon";
 import { translator, type Lang } from "@/lib/i18n";
 import { requestCodeAction, verifyCodeAction, type FormState } from "../actions";
@@ -11,12 +11,24 @@ export function SignupForm({ lang }: { lang: Lang }) {
   const [sent, request, requesting] = useActionState<FormState, FormData>(requestCodeAction, null);
   const [checked, verify, verifying] = useActionState<FormState, FormData>(verifyCodeAction, null);
   const [editing, setEditing] = useState(false);
+  // Controlled, so a failed request (bad number, missing consent) doesn't wipe what was typed.
+  const [phoneInput, setPhoneInput] = useState("");
+  const [agree, setAgree] = useState(false);
   const phone = checked?.phone ?? sent?.phone;
   const onCode = !editing && sent?.ok && phone;
 
   if (!onCode)
     return (
-      <form action={(f) => { setEditing(false); request(f); }} style={{ display: "grid", gap: "1.1rem" }}>
+      <form
+        // onSubmit instead of action: React resets a form after an action, which unticked the consent box after an error.
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          setEditing(false);
+          startTransition(() => request(f));
+        }}
+        style={{ display: "grid", gap: "1.1rem" }}
+      >
         <input type="hidden" name="lang" value={lang} />
         <h1>{t("Start with one step", "البداية بخطوة وحدة")}</h1>
         <p className="muted">
@@ -29,12 +41,12 @@ export function SignupForm({ lang }: { lang: Lang }) {
           {t("Mobile number", "رقم الجوال")}
           <div className="phone-in">
             <span>+966</span>
-            <input className="input" name="phone" inputMode="tel" autoComplete="tel" placeholder="05X XXX XXXX" defaultValue={phone ?? ""} required />
+            <input className="input" name="phone" inputMode="tel" autoComplete="tel" placeholder="05X XXX XXXX" value={phoneInput} onChange={(e) => setPhoneInput(e.target.value)} required />
           </div>
           <span className="small muted">{t("Other Gulf numbers: start with + and the country code.", "أرقام الخليج الثانية تُكتب بـ + ورمز الدولة.")}</span>
         </label>
         <label className="small" style={{ display: "flex", gap: ".5rem", alignItems: "flex-start" }}>
-          <input type="checkbox" name="agree" required style={{ marginTop: ".3rem" }} />
+          <input type="checkbox" name="agree" required checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: ".3rem" }} />
           <span>
             {lang === "en" ? (
               <>
