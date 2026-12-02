@@ -80,7 +80,7 @@ async function Review({ lang, params }: { lang: Lang; params: Promise<{ id: stri
       </div>
       {p.adviceAr.length > 0 && (
         <div className="advice" lang="ar" dir="rtl">
-          <b>{lang === "ar" ? "نصائح: " : "نصائح (Tips, in Arabic): "}</b>
+          <b>{lang === "ar" ? "نصائح:" : <span className="en" lang="en">Tips (in Arabic):</span>}</b>
           <ul style={{ margin: ".3rem 0 0", paddingInlineStart: "1.2rem" }}>
             {p.adviceAr.map((a) => <li key={a}>{a}</li>)}
           </ul>

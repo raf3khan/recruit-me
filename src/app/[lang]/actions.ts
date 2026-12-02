@@ -59,7 +59,7 @@ export async function requestCodeAction(_prev: FormState, form: FormData): Promi
   const lang = langOf(form);
   const t = translator(lang);
   const phone = normalizePhone(String(form.get("phone") ?? ""));
-  if (!phone) return { error: t("Enter a Gulf mobile number, for example 05X XXX XXXX.", "اكتب رقم جوال خليجي، مثل 05X XXX XXXX.") };
+  if (!phone) return { error: t("Enter a Gulf mobile number, for example 05X\u00a0XXX\u00a0XXXX.", "اكتب رقم جوال خليجي صحيح، مثل: 05X\u00a0XXX\u00a0XXXX") };
   if (form.get("agree") !== "on")
     return { error: t("Please agree to the terms and privacy policy to continue.", "للمتابعة لازم الموافقة على الشروط وسياسة الخصوصية.") };
   const result = await requestCode(await getDb(), phone, getSmsSender());

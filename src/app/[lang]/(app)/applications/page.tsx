@@ -43,7 +43,7 @@ async function Applications({ lang }: { lang: Lang }) {
       </div>
 
       {due.map(({ application, job }) => {
-        const text = `Dear Hiring Team,\n\nI applied for the ${job.title} role ${application.sentAt.toLocaleDateString("en-GB", { day: "numeric", month: "long" })} and wanted to confirm my continued interest. I would be glad to share anything else that helps.\n\nBest regards,\n${name}`;
+        const text = `Dear Hiring Team,\n\nI applied for the ${job.title} role on ${application.sentAt.toLocaleDateString("en-GB", { day: "numeric", month: "long" })} and wanted to confirm my continued interest. I would be glad to share anything else that helps.\n\nBest regards,\n${name}`;
         return (
           <div className="reminder" key={application.id} style={{ display: "grid", gap: ".6rem" }}>
             <div style={{ display: "flex", gap: ".6rem", alignItems: "center" }}>
@@ -71,11 +71,11 @@ async function Applications({ lang }: { lang: Lang }) {
           {rows.map(({ application, job }) => (
             <div className="item" key={application.id} style={{ flexWrap: "wrap" }}>
               <Mark name={job.company ?? job.title} />
-              <Link className="grow" href={`/${lang}/jobs/${job.id}`} style={{ textDecoration: "none" }}>
+              <Link className="grow" href={`/${lang}/jobs/${job.id}`} style={{ textDecoration: "none", flexBasis: "calc(100% - 3.5rem)" }}>
                 <b className="en">{job.title}</b>
                 <span className="small muted"><span className="en">{companyOf(job, t)}</span> · {daysAgo(lang, application.sentAt)}</span>
               </Link>
-              <form action={setStatusAction} style={{ display: "flex", gap: ".4rem", alignItems: "center" }}>
+              <form action={setStatusAction} style={{ display: "flex", gap: ".4rem", alignItems: "center", flexBasis: "100%", paddingInlineStart: "3.45rem" }}>
                 <input type="hidden" name="lang" value={lang} />
                 <input type="hidden" name="applicationId" value={application.id} />
                 <StatusPill status={application.status} t={t} />
