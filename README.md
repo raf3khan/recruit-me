@@ -27,7 +27,10 @@ npm test          # unit tests (no network)
 npm run typecheck
 npm run lint
 npm run build
+npm run smoke      # with the dev server running: phone-size walk-through in Arabic and English
 ```
+
+Working on your own computer: [docs/local-setup.md](docs/local-setup.md). The ideate, design, build, test and review loop with Claude Code agents: [.claude/agents/README.md](.claude/agents/README.md).
 
 ## How tailoring works
 
