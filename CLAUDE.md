@@ -4,6 +4,11 @@
 
 Read `README.md` for the stack and layout. These are the product and design decisions that the code alone does not tell you.
 
+Project history (goal, every decision with dates, what's built, legal status) and the plan with next steps are loaded below. Read them before starting work, and update both when Rafay makes a new decision or a step ships.
+
+@docs/PROJECT_HISTORY.md
+@docs/ROADMAP.md
+
 ## Product
 
 - Candidate-side tool for GCC job seekers, starting with fresh graduates. The AI prepares, the candidate approves: **every send is one tap by the candidate**, email included. No automatic applying.
