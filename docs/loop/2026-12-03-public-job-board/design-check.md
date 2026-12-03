@@ -80,6 +80,7 @@ F5 (feed location in English inside the app) is still open. `options.ts`, `jobs/
 - **Fix (pick one; product call for Rafay):**
   - (a) In `listFeedJobs` (`src/lib/feed/store.ts`), when `grad` is off, order by `graduate DESC, coalesce(posted_at, first_seen_at) DESC`. Graduate-friendly jobs come first and nothing is hidden. Recommended.
   - (b) Make `grad=1` the default for `/[lang]/board` with no query, with "كل الوظائف" as the way out. This changes the URL contract in idea.md.
+- **Resolved (Rafay, 3 Dec):** option (a), built in `listFeedJobs` with a unit test.
 
 ### S2. F5 leftovers: locations outside the city list stay in English
 

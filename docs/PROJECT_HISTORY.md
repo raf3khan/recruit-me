@@ -83,6 +83,7 @@ The original ask (Nov 19) was a fully automated job board where a scheduled AI a
 - **The flow (Rafay, 3 Dec):** review the job board (public, before sign-in) → sign in → add your own details → generate a Harvard-format, ATS-friendly CV plus cover letter → send through the job's own application page, **or** run Firecrawl to find the published contact emails of hiring or relevant managers, draft an email and send it with a tap.
 - **Feed sources (Rafay, 3 Dec):** the public Greenhouse, Lever, Ashby, Workable and SmartRecruiters boards of GCC employers. Research and the seed list of 37 employers are in `docs/loop/2026-12-03-public-job-board/sources.md`. Gaps: big Saudi employers on SuccessFactors/Taleo, and few boards in Qatar, Kuwait, Bahrain and Oman.
 - **Board legal handling until a lawyer reviews it (Rafay, 3 Dec):** the public board shows the full job description with the employer's name and a link to the original posting, and board pages are `noindex`.
+- **Board order (Rafay, 3 Dec):** graduate-friendly jobs come first, newest first within each group; senior roles follow and nothing is hidden.
 - **Round split:** round 1 (this PR) is the public board, the apply flow and the Harvard CV. Round 2 is the Firecrawl contact finder and the email draft and send from Gmail or Outlook.
 - **Harvard CV:** A4, Times New Roman 11pt, one column, no tables or text boxes; sections Education, Experience, Projects, Leadership & Activities, Skills & Interests; no headline or summary. The page font rule (IBM Plex only) covers the app, not the downloaded CV.
 
@@ -107,7 +108,7 @@ The original ask (Nov 19) was a fully automated job board where a scheduled AI a
 
 - Phone sign-in with a one-time code (codes shown on screen in dev/test mode; no real SMS provider yet).
 - Onboarding: form of address, CV (paste text or sample CV), check, job preferences.
-- Public job board at `/board` (before sign-in, `noindex`): GCC jobs from 37 employers' public ATS boards, fetched nightly by a Vercel cron (`/api/cron/feed`, needs `CRON_SECRET`), with country, city and graduate filters and a link to the original. Apply keeps the job through sign-in and onboarding, then copies it into the candidate's jobs.
+- Public job board at `/board` (before sign-in, `noindex`): GCC jobs from 37 employers' public ATS boards, fetched nightly by a Vercel cron (`/api/cron/feed`, needs `CRON_SECRET`), graduate-friendly jobs listed first, country, city and graduate filters, and a link to the original. Apply keeps the job through sign-in and onboarding, then copies it into the candidate's jobs.
 - Jobs: add a job from the board or by pasting, sample jobs, prepare a pack (Harvard-format tailored resume + editable cover letter + tips), Word download (A4, Times New Roman), send sheet (job site opens the employer's page, then asks "did you submit it?"; Word; email "coming soon"), mark as sent.
 - Applications with status and a 5-day follow-up reminder.
 - Plans: Free and Max with server-enforced monthly pack limits (Riyadh month); Paddle checkout behind `BillingProvider`, mock billing without keys.

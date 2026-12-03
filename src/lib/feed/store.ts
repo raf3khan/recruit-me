@@ -26,7 +26,10 @@ function listable(filters: BoardFilters) {
   );
 }
 
-/** Open jobs, newest first. Returns one page and whether there are more. */
+/**
+ * Open jobs, graduate-friendly first (Rafay, 3 Dec), each group newest first. Nothing is hidden:
+ * senior roles follow. Returns one page and whether there are more.
+ */
 export async function listFeedJobs(db: Db, filters: BoardFilters): Promise<{ jobs: FeedJob[]; more: boolean; total: number }> {
   const page = Math.max(1, Math.min(filters.page ?? 1, 50));
   const where = listable(filters);
@@ -35,7 +38,7 @@ export async function listFeedJobs(db: Db, filters: BoardFilters): Promise<{ job
       .select()
       .from(feedJobs)
       .where(where)
-      .orderBy(desc(sql`coalesce(${feedJobs.postedAt}, ${feedJobs.firstSeenAt})`), desc(feedJobs.id))
+      .orderBy(desc(feedJobs.graduate), desc(sql`coalesce(${feedJobs.postedAt}, ${feedJobs.firstSeenAt})`), desc(feedJobs.id))
       .limit(page * PAGE_SIZE + 1),
     db.select({ n: count() }).from(feedJobs).where(where),
   ]);

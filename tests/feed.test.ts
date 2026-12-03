@@ -247,7 +247,7 @@ describe("board list and Apply", () => {
     return u;
   }
 
-  it("lists open jobs newest first and filters by country, city and graduate", async () => {
+  it("lists open jobs and filters by country, city and graduate", async () => {
     await insertSampleFeed(db);
     const all = await listFeedJobs(db, {});
     expect(all.total).toBe(5);
@@ -257,6 +257,18 @@ describe("board list and Apply", () => {
     const grads = await listFeedJobs(db, { grad: true });
     expect(grads.jobs.map((j) => j.title)).not.toContain("Senior Data Engineer");
     expect(grads.total).toBe(4);
+  });
+
+  it("lists graduate-friendly jobs first, then the rest, each newest first", async () => {
+    await insertSampleFeed(db);
+    const future = new Date(Date.now() + 86_400_000);
+    await db.update(feedJobs).set({ postedAt: future }).where(eq(feedJobs.title, "Senior Data Engineer"));
+    const { jobs, total } = await listFeedJobs(db, {});
+    expect(total).toBe(5);
+    expect(jobs.map((j) => j.graduate)).toEqual([true, true, true, true, false]);
+    expect(jobs.at(-1)!.title).toBe("Senior Data Engineer");
+    const dates = jobs.slice(0, 4).map((j) => (j.postedAt ?? j.firstSeenAt).getTime());
+    expect(dates).toEqual([...dates].sort((a, b) => b - a));
   });
 
   it("hides jobs whose description is too short to tailor", async () => {
