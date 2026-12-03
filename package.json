@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "feed:fetch": "node --env-file-if-exists=.env.local scripts/fetch-feed.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",

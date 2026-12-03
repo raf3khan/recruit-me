@@ -2,13 +2,13 @@
 
 The story of Wadhifa (وظيفة) so far: what we are building, every decision Rafay has made and when, and where the code stands. Read this before starting work so you don't re-ask settled questions. The plan and next steps are in [ROADMAP.md](ROADMAP.md). The fixed rules are in [CLAUDE.md](../CLAUDE.md).
 
-Last updated: 2 Dec 2026.
+Last updated: 3 Dec 2026.
 
 ## The goal
 
 A candidate-side job application assistant for GCC job seekers, starting with fresh graduates. The candidate builds one profile; the AI prepares a tailored English resume and cover letter for each job, plus (on the paid plan) a short personal email to someone who can hire. The candidate sends each one with a single tap. Employers and recruiters may come much later.
 
-Core promise: "Your applications are ready when you wake up."
+Core promise (since 3 Dec 2026): "Pick a job, and your tailored CV and letter are ready in a tap." The first promise, "Your applications are ready when you wake up.", assumed nightly preparation, which Rafay dropped on 3 Dec so paid services run only when the candidate applies.
 
 The original ask (Nov 19) was a fully automated job board where a scheduled AI applies for people. Research showed no portal lets a third party apply automatically and that recruitment licensing makes it risky, so the direction became **"AI prepares, candidate approves with one tap"**.
 
@@ -77,6 +77,15 @@ The original ask (Nov 19) was a fully automated job board where a scheduled AI a
 - PR #7 (merged): this `CLAUDE.md`, the product loop agents in `.claude/agents/` (ideator, designer, tester, reviewer), the `/product-loop` skill, `npm run smoke`, and the local setup doc. Plus → Max rename with the new limits.
 - Rafay moved development to his Mac with Claude Code.
 
+### 3 Dec 2026: public job board and pay-per-apply (round 1 of 2)
+
+- **Paid services run only on apply (Rafay, 3 Dec).** The model, Firecrawl and BlitzAPI run only when the candidate chooses to apply for a specific job. The nightly run only fetches free public boards. This **replaces** nightly pack preparation and nightly outreach suggestions from the 21 Nov spec and the 2 Dec roadmap.
+- **The flow (Rafay, 3 Dec):** review the job board (public, before sign-in) → sign in → add your own details → generate a Harvard-format, ATS-friendly CV plus cover letter → send through the job's own application page, **or** run Firecrawl to find the published contact emails of hiring or relevant managers, draft an email and send it with a tap.
+- **Feed sources (Rafay, 3 Dec):** the public Greenhouse, Lever, Ashby, Workable and SmartRecruiters boards of GCC employers. Research and the seed list of 37 employers are in `docs/loop/2026-12-03-public-job-board/sources.md`. Gaps: big Saudi employers on SuccessFactors/Taleo, and few boards in Qatar, Kuwait, Bahrain and Oman.
+- **Board legal handling until a lawyer reviews it (Rafay, 3 Dec):** the public board shows the full job description with the employer's name and a link to the original posting, and board pages are `noindex`.
+- **Round split:** round 1 (this PR) is the public board, the apply flow and the Harvard CV. Round 2 is the Firecrawl contact finder and the email draft and send from Gmail or Outlook.
+- **Harvard CV:** A4, Times New Roman 11pt, one column, no tables or text boxes; sections Education, Experience, Projects, Leadership & Activities, Skills & Interests; no headline or summary. The page font rule (IBM Plex only) covers the app, not the downloaded CV.
+
 ## AI model
 
 - HUMAIN/ALLaM has no live developer API (checked Nov 2026). ALLaM on Amazon Bedrock and Microsoft Foundry is announced, not live; AWS Saudi region due Dec 2026. Recheck then.
@@ -91,13 +100,15 @@ The original ask (Nov 19) was a fully automated job board where a scheduled AI a
 - Company: UAE free zone or Delaware, or a cheap US LLC (Wyoming/New Mexico) after selling as an individual on Paddle. A foreign company does not remove PDPL, Saudi VAT from the first sale, or the MHRSD question.
 - PDPL: SDAIA registration, DPO, Arabic privacy notice, safeguards for AI APIs abroad.
 - Outreach: does a candidate's job email count as advertising under Saudi PDPL Art. 25, Qatar PDPPL Art. 22, Oman PDPL Art. 22?
+- Public job board (added 3 Dec): does republishing employers' job ads change the MHRSD recruitment or job-advertising question? Do the Greenhouse, Lever, Ashby, Workable and SmartRecruiters terms allow showing the full description (now full text, employer name, link to the original, `noindex`)? Job ads sometimes name a recruiter or give their email: closed jobs are deleted after 30 days, but the lawyer should know.
 - Terms/Privacy/Refund pages are drafts with `[LEGAL_*]` placeholders.
 
 ## What's built (on `main`)
 
 - Phone sign-in with a one-time code (codes shown on screen in dev/test mode; no real SMS provider yet).
 - Onboarding: form of address, CV (paste text or sample CV), check, job preferences.
-- Jobs: add a job by pasting, sample jobs, prepare a pack (tailored resume + editable cover letter + tips), Word download, send sheet (job site / Word; email "coming soon"), mark as sent.
+- Public job board at `/board` (before sign-in, `noindex`): GCC jobs from 37 employers' public ATS boards, fetched nightly by a Vercel cron (`/api/cron/feed`, needs `CRON_SECRET`), with country, city and graduate filters and a link to the original. Apply keeps the job through sign-in and onboarding, then copies it into the candidate's jobs.
+- Jobs: add a job from the board or by pasting, sample jobs, prepare a pack (Harvard-format tailored resume + editable cover letter + tips), Word download (A4, Times New Roman), send sheet (job site opens the employer's page, then asks "did you submit it?"; Word; email "coming soon"), mark as sent.
 - Applications with status and a 5-day follow-up reminder.
 - Plans: Free and Max with server-enforced monthly pack limits (Riyadh month); Paddle checkout behind `BillingProvider`, mock billing without keys.
 - Account: data export (JSON) and delete (PDPL).
@@ -106,9 +117,9 @@ The original ask (Nov 19) was a fully automated job board where a scheduled AI a
 
 ## Not built yet
 
-- Job feed, daily matches and the nightly preparation queue (plan step 3).
-- Email outreach for Max (contact finding, draft, send from Gmail/Outlook, follow-up reminder). The paywall mentions it, but it shows "coming soon".
-- Real SMS provider, CV upload (PDF/Word), Paddle live keys, assistant chat (placeholder), public landing page (`/` goes straight to sign-up), legal operator names.
+- Daily matches against the candidate's preferences (the board is there; no personal matching or alerts yet). Nightly pack preparation is dropped (3 Dec decision).
+- Email outreach for Max, now round 2 of the board work: Firecrawl contact finding when the candidate chooses a job, draft, send from Gmail/Outlook, follow-up reminder. The paywall mentions it, but it shows "coming soon".
+- Real SMS provider, CV upload (PDF/Word), Paddle live keys, assistant chat (placeholder), a landing page (`/` now opens the public board), legal operator names.
 - Smoke test in CI.
 
 ## Links

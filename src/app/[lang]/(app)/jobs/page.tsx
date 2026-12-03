@@ -1,3 +1,4 @@
+import { placeLabel } from "@/lib/app/options";
 import { isTestMode } from "@/lib/mode";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
@@ -47,6 +48,17 @@ async function Jobs({ lang }: { lang: Lang }) {
         </div>
       </div>
 
+      <div className="card" style={{ padding: ".25rem 1.15rem" }}>
+        <Link className="item" href={`/${lang}/board`}>
+          <span className="mark" style={{ background: "var(--sky)", color: "var(--ink)" }}><Icon name="jobs" /></span>
+          <span className="grow">
+            <b>{t("Browse Gulf jobs", "تصفّح وظائف الخليج", "تصفّحي وظائف الخليج")}</b>
+            <span className="small muted">{t("New jobs from company careers pages every night.", "وظائف جديدة من صفحات الشركات كل ليلة.")}</span>
+          </span>
+          <span className="chev"><Icon name="chev" /></span>
+        </Link>
+      </div>
+
       {rows.length > 0 && (
         <div className="card">
           <div className="list">
@@ -56,12 +68,13 @@ async function Jobs({ lang }: { lang: Lang }) {
                 <span className="grow">
                   <b className="en">{job.title}</b>
                   <span className="small muted">
-                    <span className="en">{companyOf(job, t)}</span>
-                    {job.location ? ` · ${job.location}` : ""}
+                    <bdi className="en">{companyOf(job, t)}</bdi>
+                    {job.location && <> · <bdi>{placeLabel(lang, job.location)}</bdi></>}
                   </span>
                   <span className="tags">
                     <FitTag fit={job.fit} t={t} />
                     {job.source === "sample" && <span className="tag">{t("Sample", "تجريبية")}</span>}
+                    {job.source === "feed" && <span className="tag">{t("From the board", "من اللوحة")}</span>}
                   </span>
                 </span>
                 {application ? (

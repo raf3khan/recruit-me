@@ -39,6 +39,8 @@ export const ResumeDocumentSchema = z.object({
   certifications: z.array(CertificationSchema),
   skills: z.array(z.string()),
   languages: z.array(LanguageSchema),
+  /** Leadership & Activities, copied word for word from the profile. Missing on packs made before Dec 2026. */
+  activities: z.array(z.string()).optional(),
 });
 
 export type ResumeDocument = z.infer<typeof ResumeDocumentSchema>;
@@ -203,6 +205,8 @@ export function assembleResume(
       certifications,
       skills,
       languages: profile.languages,
+      // Never reworded by the model, so no new fact can appear here.
+      activities: profile.activities.map((a) => a.trim()).filter(Boolean),
     },
     warnings,
   };

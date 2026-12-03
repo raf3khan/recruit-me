@@ -60,33 +60,65 @@ export function Paywall({ lang, addressForm, reason, onClose }: { lang: Lang; ad
   );
 }
 
-export function PrepareCard({ lang, addressForm, jobId, usageLine, plan }: { lang: Lang; addressForm: AddressForm; jobId: string; usageLine: string; plan: User["plan"] }) {
+export function PrepareCard({ lang, addressForm, jobId, usage, plan }: { lang: Lang; addressForm: AddressForm; jobId: string; usage: { left: number; limit: number }; plan: User["plan"] }) {
   const t = translator(lang, addressForm);
   const [state, action, pending] = useActionState<FormState, FormData>(prepareAction, null);
   const [closed, setClosed] = useState(0);
   // Max is the top plan: at its limit there is nothing to upgrade to, so say when it resets instead.
-  const maxedOut = state?.limit && plan === "plus";
+  const out = usage.left <= 0;
+  const maxedOut = (state?.limit || out) && plan === "plus";
   const showPaywall = state?.limit && !maxedOut && closed === 0;
   return (
     <form action={(f) => { setClosed(0); action(f); }} className="card" style={{ textAlign: "center", display: "grid", gap: ".7rem", justifyItems: "center" }}>
       <input type="hidden" name="lang" value={lang} />
       <input type="hidden" name="jobId" value={jobId} />
-      <span className="mark" style={{ background: "var(--brand-soft)", color: "var(--brand)" }}><Icon name="spark" /></span>
-      <h2>{t("Prepare your resume and letter?", "نجهّز لك السيرة والخطاب؟")}</h2>
-      <p className="muted">
-        {t("It takes under a minute and uses one pack from your allowance.", "التجهيز ياخذ أقل من دقيقة ويستخدم تجهيز واحد من رصيدك.")}
+      <h2>{t("Prepare your CV and letter for this job?", "نجهّز لك سيرة وخطاب لهالوظيفة؟")}</h2>
+      <p className="muted" style={{ margin: 0 }}>
+        {t(
+          "A Harvard-format CV that hiring systems (ATS) can read, plus a cover letter, using only what's in your profile. Takes under a minute and uses one pack.",
+          "سيرة بصيغة هارفارد تقرأها أنظمة التوظيف (ATS)، وخطاب تقديم، من معلومات ملفك بس. ياخذ أقل من دقيقة ويستخدم تجهيز واحد.",
+        )}
       </p>
-      <p className="small">{usageLine}</p>
+      <div style={{ maxWidth: "20rem", width: "100%", display: "grid", gap: ".35rem" }}>
+        {out ? (
+          <span className="tag warn" style={{ justifySelf: "center" }}>
+            {t("No packs left this month. They renew on the 1st.", "خلص رصيدك هالشهر. يتجدد أول الشهر.")}
+          </span>
+        ) : (
+          <span className="small">
+            {t(`${usage.left} of ${packsCount("en", usage.limit)} left this month`, `باقي لك ${usage.left} من ${packsCount("ar", usage.limit)} هالشهر`)}
+          </span>
+        )}
+        <div
+          className="meter"
+          role="progressbar"
+          aria-label={t("Packs left this month", "التجهيزات الباقية هالشهر")}
+          aria-valuemin={0}
+          aria-valuemax={usage.limit}
+          aria-valuenow={usage.left}
+          aria-valuetext={t(`${usage.left} of ${usage.limit} left`, `باقي ${usage.left} من ${usage.limit}`)}
+        >
+          <span style={{ width: `${Math.min(100, (usage.left / Math.max(1, usage.limit)) * 100)}%` }} />
+        </div>
+      </div>
       {state?.error && <p className="error" role="alert">{state.error}</p>}
-      {maxedOut && (
+      {state?.limit && plan === "plus" && (
         <p className="error" role="alert">
           {t("You've used all your packs this month. They reset on the 1st.", "استخدمت كل رصيدك هالشهر. يتجدد أول الشهر.", "استخدمتِ كل رصيدك هالشهر. يتجدد أول الشهر.")}
         </p>
       )}
-      <button className="btn btn-cta" disabled={pending}>
-        <span className="ic">{pending ? <span className="spin" /> : <Icon name="spark" />}</span>
-        {pending ? t("Preparing…", "نجهّز…") : t("Prepare", "جهّز", "جهّزي")}
-      </button>
+      {/* Sticky above the tab bar so the main action stays in thumb reach on short phones. */}
+      <div className="sticky-actions" style={{ width: "100%" }}>
+        <button className="btn btn-cta" disabled={pending || Boolean(maxedOut)}>
+          <span className="ic">{pending ? <span className="spin" /> : <Icon name="spark" />}</span>
+          {pending ? t("Preparing…", "نجهّز…") : t("Prepare my CV and letter", "جهّز سيرتي وخطابي", "جهّزي سيرتي وخطابي")}
+        </button>
+      </div>
+      {pending && (
+        <p className="small muted" role="status" style={{ margin: 0 }}>
+          {t("Stay here; the page updates by itself.", "خلّك هنا، الصفحة تتحدّث لحالها.", "خلّيك هنا، الصفحة تتحدّث لحالها.")}
+        </p>
+      )}
       {showPaywall && (
         <Paywall
           lang={lang}
@@ -116,7 +148,9 @@ export function JobActions(props: {
   const { lang, addressForm, jobId, jobUrl, company, letter, fullName, sent } = props;
   const t = translator(lang, addressForm);
   const [tab, setTab] = useState<"resume" | "letter">("resume");
-  const [sheet, setSheet] = useState<null | "send" | "paywall">(null);
+  const [sheet, setSheet] = useState<null | "send" | "confirm" | "paywall">(null);
+  const [toast, setToast] = useState(false);
+  const confirmHeading = useRef<HTMLHeadingElement>(null);
   const [method, setMethod] = useState<Method>(jobUrl ? "site" : "word");
   const [sending, startSending] = useTransition();
   const [sendError, setSendError] = useState<string | null>(null);
@@ -125,8 +159,26 @@ export function JobActions(props: {
 
   const docx = (kind: "resume" | "letter") => `/api/jobs/${jobId}/docx?kind=${kind}`;
 
+  const record = (form: FormData) => {
+    startSending(async () => {
+      const result = await sendAction(null, form);
+      if (result?.limit) setSheet("paywall");
+      else if (result?.error) setSendError(result.error);
+      else {
+        setSheet(null);
+        setToast(true);
+      }
+    });
+  };
+
   const confirm = (form: FormData) => {
-    if (method === "site" && jobUrl) window.open(jobUrl, "_blank", "noopener");
+    setSendError(null);
+    if (method === "site" && jobUrl) {
+      // Only opens the employer's page. Nothing is recorded until the candidate says they submitted.
+      window.open(jobUrl, "_blank", "noopener");
+      setSheet("confirm");
+      return;
+    }
     if (method === "word") {
       // Anchors with `download` save the files without navigating away from the page.
       for (const kind of ["resume", "letter"] as const) {
@@ -138,13 +190,27 @@ export function JobActions(props: {
         a.remove();
       }
     }
-    startSending(async () => {
-      const result = await sendAction(null, form);
-      if (result?.limit) setSheet("paywall");
-      else if (result?.error) setSendError(result.error);
-      else setSheet(null);
-    });
+    record(form);
   };
+
+  useEffect(() => {
+    if (sheet === "confirm") confirmHeading.current?.focus();
+  }, [sheet]);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(false), 4000);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  const wordChips = (
+    <div style={{ display: "grid", gap: ".35rem" }}>
+      <p className="small muted" style={{ margin: 0 }}>{t("Word files to attach", "ملفات الوورد للإرفاق")}</p>
+      <div className="chips">
+        <a className="chip" href={docx("resume")} download><Icon name="doc" />{t("Resume (Word)", "السيرة (وورد)")}</a>
+        <a className="chip" href={docx("letter")} download><Icon name="doc" />{t("Letter (Word)", "الخطاب (وورد)")}</a>
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -156,7 +222,15 @@ export function JobActions(props: {
           </div>
           <a className="btn-text" href={docx(tab)}>{t("Word file", "ملف وورد")}</a>
         </div>
-        <div hidden={tab !== "resume"}>{props.resume}</div>
+        <div hidden={tab !== "resume"}>
+          <p className="small muted" style={{ marginTop: 0 }}>
+            {t(
+              "Harvard format: one column, no tables or images, easy for hiring systems (ATS) to read. The Word file is A4 in Times New Roman.",
+              "صيغة هارفارد: عمود واحد بدون جداول أو صور، تقرأها أنظمة التوظيف (ATS) بسهولة. ملف الوورد مقاس A4 بخط Times New Roman.",
+            )}
+          </p>
+          {props.resume}
+        </div>
         <form
           hidden={tab !== "letter"}
           ref={letterForm}
@@ -223,7 +297,7 @@ export function JobActions(props: {
                 <span className="oi"><Icon name="ext" /></span>
                 <span style={{ flex: 1 }}>
                   <b>{t("Apply on the company site", "قدّم من موقع الشركة", "قدّمي من موقع الشركة")}</b>
-                  <span className="small muted" style={{ display: "block" }}>{t("We open the ad; attach the Word files there.", "نفتح الإعلان، وترفق ملفات الوورد هناك.", "نفتح الإعلان، وترفقين ملفات الوورد هناك.")}</span>
+                  <span className="small muted" style={{ display: "block" }}>{t("We open the company's apply page. Attach the Word files there.", "نفتح صفحة التقديم عند الشركة، وترفق ملفات الوورد هناك.", "نفتح صفحة التقديم عند الشركة، وترفقين ملفات الوورد هناك.")}</span>
                 </span>
               </button>
             )}
@@ -245,13 +319,61 @@ export function JobActions(props: {
             </button>
             {sendError && <p className="error" role="alert">{sendError}</p>}
             <button className="btn btn-cta btn-block" disabled={sending || method === "email"}>
-              <span className="ic">{sending ? <span className="spin" /> : <Icon name="send" />}</span>
-              {t("Confirm", "تأكيد")}
+              <span className="ic">{sending ? <span className="spin" /> : <Icon name={method === "site" ? "ext" : "doc"} />}</span>
+              {method === "site" ? t("Open the company site", "افتح موقع الشركة", "افتحي موقع الشركة") : t("Download the files", "حمّل الملفات", "حمّلي الملفات")}
             </button>
-            <p className="small muted">{t("We'll mark it as sent and remind you to follow up in 5 days.", "نسجّله كمُرسل ونذكّرك بالمتابعة بعد 5 أيام.")}</p>
+            <p className="small muted">
+              {method === "site"
+                ? t("Nothing is recorded until you tell us you've submitted.", "ما نسجّل شي إلا لما تأكد إنك قدّمت.", "ما نسجّل شي إلا لما تأكدين إنك قدّمتِ.")
+                : t("We'll mark it as sent and remind you to follow up in 5 days.", "نسجّله كمُرسل ونذكّرك بالمتابعة بعد 5 أيام.")}
+            </p>
           </form>
         </Sheet>
       )}
+      {sheet === "confirm" && (
+        <div className="backdrop" onClick={(e) => e.target === e.currentTarget && setSheet(null)} onKeyDown={(e) => e.key === "Escape" && setSheet(null)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="did-submit">
+            <form action={record} style={{ display: "grid", gap: "1rem" }}>
+              <input type="hidden" name="lang" value={lang} />
+              <input type="hidden" name="jobId" value={jobId} />
+              <input type="hidden" name="method" value="site" />
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
+                <h2 id="did-submit" tabIndex={-1} ref={confirmHeading}>
+                  {t("Did you submit it on ", "قدّمت في موقع ", "قدّمتِ في موقع ")}
+                  <bdi>{company}</bdi>
+                  {t("'s site?", "؟")}
+                </h2>
+                <button type="button" className="icon-btn" onClick={() => setSheet(null)} aria-label={t("Not yet", "لسّا")}>
+                  <Icon name="x" />
+                </button>
+              </div>
+              <p className="muted" style={{ margin: 0 }}>
+                {t(
+                  "We opened the apply page in a new tab. Once you've submitted, come back and confirm.",
+                  "فتحنا صفحة التقديم في تبويب جديد. إذا خلصت ارجع هنا وأكّد.",
+                  "فتحنا صفحة التقديم في تبويب جديد. إذا خلصتِ ارجعي هنا وأكّدي.",
+                )}
+              </p>
+              {wordChips}
+              {jobUrl && (
+                <a className="btn-text" href={jobUrl} target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", gap: ".35rem", alignItems: "center", justifySelf: "start" }}>
+                  <Icon name="ext" />
+                  {t("Open the apply page again", "افتح صفحة التقديم مرة ثانية", "افتحي صفحة التقديم مرة ثانية")}
+                  <span className="sr-only">{t("(opens in a new tab)", "(يفتح في تبويب جديد)")}</span>
+                </a>
+              )}
+              {sendError && <p className="error" role="alert">{sendError}</p>}
+              <button className="btn btn-cta btn-block" disabled={sending}>
+                <span className="ic">{sending ? <span className="spin" /> : <Icon name="check" />}</span>
+                {t("Yes, mark as sent", "إيه، سجّله كمُرسل", "إيه، سجّليه كمُرسل")}
+              </button>
+              <button type="button" className="btn btn-ghost btn-block" onClick={() => setSheet(null)}>{t("Not yet", "لسّا")}</button>
+              <p className="small muted" style={{ margin: 0 }}>{t("We'll remind you to follow up in 5 days.", "نذكّرك بالمتابعة بعد 5 أيام.")}</p>
+            </form>
+          </div>
+        </div>
+      )}
+      {toast && <div className="toast" role="status">{t("Marked as sent. We'll remind you in 5 days.", "انسجل كمُرسل، ونذكّرك بعد 5 أيام.")}</div>}
       {sheet === "paywall" && (
         <Paywall
           lang={lang}

@@ -15,6 +15,13 @@
       "when": 1795422540387,
       "tag": "0001_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796282197492,
+      "tag": "0002_feed",
+      "breakpoints": true
     }
   ]
 }

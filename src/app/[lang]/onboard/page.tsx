@@ -1,13 +1,16 @@
 import { isTestMode } from "@/lib/mode";
 import Link from "next/link";
 import { Suspense } from "react";
+import { IntentBanner } from "@/components/board-bits";
 import { Icon } from "@/components/icon";
+import { intentJob } from "@/lib/feed/intent";
 import { Logo } from "@/components/page";
 import { LangSwitch } from "@/components/lang-switch";
 import { PrefsFields } from "@/components/prefs-fields";
 import { requireUser } from "@/lib/auth/current";
 import { isLang, translator, type Lang } from "@/lib/i18n";
 import { savePreferencesAction, setAddressAction, sampleCvAction } from "../actions";
+import { ApplyButton } from "../board/apply-button";
 import { CvForm } from "./cv-form";
 
 const STEPS = ["address", "cv", "check", "prefs", "done"] as const;
@@ -20,6 +23,7 @@ async function Onboarding({ lang, step }: { lang: Lang; step: Step }) {
   const t = translator(lang, user.addressForm);
   const index = STEPS.indexOf(current);
   const p = user.profile;
+  const intent = await intentJob();
 
   return (
     <>
@@ -38,6 +42,8 @@ async function Onboarding({ lang, step }: { lang: Lang; step: Step }) {
         </div>
         <LangSwitch lang={lang} />
       </div>
+
+      {intent && current !== "done" && <IntentBanner lang={lang} job={intent} />}
 
       {current === "address" && (
         <form action={setAddressAction} style={{ display: "grid", gap: "1rem" }}>
@@ -139,23 +145,47 @@ async function Onboarding({ lang, step }: { lang: Lang; step: Step }) {
         </form>
       )}
 
-      {current === "done" && (
+      {current === "done" && intent && (
+        <>
+          <div className="drop" style={{ borderColor: "transparent", background: "var(--mint)" }}>
+            <span className="big"><Icon name="check" /></span>
+            <h1>{t("All set", "كل شي جاهز")}</h1>
+            <p>
+              {t("Your details are saved. Next we open ", "معلوماتك انحفظت. الحين نفتح لك وظيفة ")}
+              <bdi>{intent.title}</bdi>
+              {t(" at ", " في ")}
+              <bdi>{intent.company}</bdi>
+              {t(", and preparing the CV and letter takes one tap from you.", "، وتجهيز السيرة والخطاب يكون بضغطة منك.")}
+            </p>
+            <p className="small muted">{t("We never send an application without your approval.", "ما نرسل أي تقديم بدون موافقتك.")}</p>
+          </div>
+          <ApplyButton lang={lang} feedJobId={intent.id} label={t("Continue to this job", "كمّل على هالوظيفة", "كمّلي على هالوظيفة")} />
+          <Link className="btn-text" href={`/${lang}/board`} style={{ justifySelf: "center" }}>
+            {t("Browse other jobs", "تصفّح وظائف ثانية", "تصفّحي وظائف ثانية")}
+          </Link>
+        </>
+      )}
+
+      {current === "done" && !intent && (
         <>
           <div className="drop" style={{ borderColor: "transparent", background: "var(--mint)" }}>
             <span className="big"><Icon name="check" /></span>
             <h1>{t("All set", "كل شي جاهز")}</h1>
             <p>
               {t(
-                "Add a job you found and we'll prepare a tailored resume and letter for it. Daily matched jobs are coming soon.",
-                "أضف أي وظيفة لقيتها ونجهّز لك سيرة وخطاب مفصّلين عليها. والوظائف اليومية المناسبة لك قريباً.",
-                "أضيفي أي وظيفة لقيتيها ونجهّز لك سيرة وخطاب مفصّلين عليها. والوظائف اليومية المناسبة لك قريباً.",
+                "Pick a job from the board or add one you found, and we'll prepare a tailored CV and letter for it.",
+                "اختر وظيفة من اللوحة أو أضف وظيفة لقيتها، ونجهّز لك سيرة وخطاب مفصّلين عليها.",
+                "اختاري وظيفة من اللوحة أو أضيفي وظيفة لقيتيها، ونجهّز لك سيرة وخطاب مفصّلين عليها.",
               )}
             </p>
             <p className="small muted">{t("We never send an application without your approval.", "ما نرسل أي تقديم بدون موافقتك.")}</p>
           </div>
-          <Link className="btn btn-cta" href={`/${lang}/jobs`}>
+          <Link className="btn btn-cta" href={`/${lang}/board`}>
             <span className="ic"><Icon name="arrow" /></span>
-            {t("Go to jobs", "روح للوظائف", "روحي للوظائف")}
+            {t("Browse jobs", "تصفّح الوظائف", "تصفّحي الوظائف")}
+          </Link>
+          <Link className="btn-text" href={`/${lang}/jobs`} style={{ justifySelf: "center" }}>
+            {t("Add a job I found", "أضف وظيفة لقيتها", "أضيفي وظيفة لقيتيها")}
           </Link>
         </>
       )}

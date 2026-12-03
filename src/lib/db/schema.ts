@@ -86,10 +86,43 @@ export const consents = pgTable("consents", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const feedAts = pgEnum("feed_ats", ["greenhouse", "lever", "ashby", "workable", "smartrecruiters"]);
+
+/**
+ * Jobs fetched nightly from employers' public job boards. Shared by everyone and
+ * holds no personal data. A candidate's own copy is made in `jobs` on Apply.
+ */
+export const feedJobs = pgTable(
+  "feed_jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ats: feedAts("ats").notNull(),
+    board: text("board").notNull(),
+    externalId: text("external_id").notNull(),
+    company: text("company").notNull(),
+    title: text("title").notNull(),
+    location: text("location").notNull(),
+    city: text("city"),
+    country: text("country").notNull(),
+    description: text("description").notNull(),
+    applyUrl: text("apply_url").notNull(),
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    graduate: boolean("graduate").notNull().default(false),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("feed_jobs_source_idx").on(t.ats, t.board, t.externalId),
+    index("feed_jobs_list_idx").on(t.closedAt, t.country, t.firstSeenAt),
+  ],
+);
+
 export const jobs = pgTable(
   "jobs",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    feedJobId: uuid("feed_job_id").references(() => feedJobs.id, { onDelete: "set null" }),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
@@ -103,7 +136,7 @@ export const jobs = pgTable(
     skipped: boolean("skipped").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("jobs_user_idx").on(t.userId, t.createdAt)],
+  (t) => [index("jobs_user_idx").on(t.userId, t.createdAt), uniqueIndex("jobs_user_feed_idx").on(t.userId, t.feedJobId)],
 );
 
 /** A prepared resume + letter for one job. Counts toward the monthly allowance. */
@@ -172,6 +205,8 @@ export const subscriptions = pgTable(
 export type User = typeof users.$inferSelect;
 export type Subscription = typeof subscriptions.$inferSelect;
 export type Job = typeof jobs.$inferSelect;
+export type FeedJob = typeof feedJobs.$inferSelect;
+export type NewFeedJob = typeof feedJobs.$inferInsert;
 export type Pack = typeof packs.$inferSelect;
 export type Application = typeof applications.$inferSelect;
 

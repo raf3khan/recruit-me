@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
 function SwitchLink({ lang, path }: { lang: "ar" | "en"; path: string }) {
@@ -14,10 +14,13 @@ function SwitchLink({ lang, path }: { lang: "ar" | "en"; path: string }) {
 }
 
 function Live({ lang }: { lang: "ar" | "en" }) {
-  return <SwitchLink lang={lang} path={usePathname() ?? `/${lang}`} />;
+  const path = usePathname() ?? `/${lang}`;
+  const query = useSearchParams()?.toString();
+  // Keep the query so switching language doesn't drop the job board filters.
+  return <SwitchLink lang={lang} path={query ? `${path}?${query}` : path} />;
 }
 
-/** Links to the same page in the other language. */
+/** Links to the same page (and query) in the other language. */
 export function LangSwitch({ lang }: { lang: "ar" | "en" }) {
   return (
     <Suspense fallback={<SwitchLink lang={lang} path={`/${lang}`} />}>

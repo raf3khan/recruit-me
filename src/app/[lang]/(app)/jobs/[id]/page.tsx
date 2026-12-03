@@ -1,3 +1,4 @@
+import { placeLabel } from "@/lib/app/options";
 import { notFound } from "next/navigation";
 import { FitTag, Mark, StatusPill, companyOf } from "@/components/job-bits";
 import { Suspense } from "react";
@@ -7,7 +8,8 @@ import { requireUser } from "@/lib/auth/current";
 import { getJob, NotFound } from "@/lib/app/service";
 import { usageFor } from "@/lib/app/usage";
 import { getDb } from "@/lib/db";
-import { isLang, packsCount, translator, type Lang } from "@/lib/i18n";
+import { Icon } from "@/components/icon";
+import { isLang, translator, type Lang } from "@/lib/i18n";
 import { JobActions, PrepareCard } from "./job-client";
 
 async function Review({ lang, params }: { lang: Lang; params: Promise<{ id: string }> }) {
@@ -31,8 +33,8 @@ async function Review({ lang, params }: { lang: Lang; params: Promise<{ id: stri
       <div style={{ flex: 1, minWidth: 0 }}>
         <h2><span className="en">{job.title}</span></h2>
         <div className="muted">
-          <span className="en">{companyOf(job, t)}</span>
-          {job.location ? ` · ${job.location}` : ""}
+          <bdi className="en">{companyOf(job, t)}</bdi>
+          {job.location && <> · <bdi>{placeLabel(lang, job.location)}</bdi></>}
         </div>
         <div style={{ display: "flex", gap: ".3rem", flexWrap: "wrap", marginTop: ".35rem" }}>
           <FitTag fit={job.fit} t={t} />
@@ -43,15 +45,11 @@ async function Review({ lang, params }: { lang: Lang; params: Promise<{ id: stri
   );
 
   if (!pack) {
-    const usageLine = t(
-      `${usage.used} of ${packsCount("en", usage.limit)} used this month`,
-      `استخدمت ${usage.used} من ${packsCount("ar", usage.limit)} هالشهر`,
-      `استخدمتِ ${usage.used} من ${packsCount("ar", usage.limit)} هالشهر`,
-    );
     return (
       <>
         {head}
-        <PrepareCard lang={lang} addressForm={user.addressForm} jobId={job.id} usageLine={usageLine} plan={user.plan} />
+        {job.source === "feed" && job.url && <SourceLine lang={lang} company={companyOf(job, t)} url={job.url} />}
+        <PrepareCard lang={lang} addressForm={user.addressForm} jobId={job.id} usage={{ left: usage.left, limit: usage.limit }} plan={user.plan} />
         <details className="card">
           <summary>{t("Job description", "وصف الوظيفة")}</summary>
           <p dir="auto" style={{ whiteSpace: "pre-wrap", marginTop: ".75rem" }} className="small">{job.description}</p>
@@ -64,6 +62,7 @@ async function Review({ lang, params }: { lang: Lang; params: Promise<{ id: stri
   return (
     <>
       {head}
+      {job.source === "feed" && job.url && <SourceLine lang={lang} company={companyOf(job, t)} url={job.url} />}
       <div className="card why">
         <div className="card-head"><h2>{t("Why it fits", "ليش تناسبك")}</h2></div>
         {p.coverage.length + p.gaps.length > 0 ? (
@@ -123,5 +122,30 @@ export default function JobPage({ params }: PageProps<"/[lang]/jobs/[id]">) {
     <Suspense fallback={<main className="content"><Loading /></main>}>
       <JobPageBody params={params} />
     </Suspense>
+  );
+}
+
+/** Where a board job came from, with a link to the employer's own posting. */
+function SourceLine({ lang, company, url }: { lang: Lang; company: string; url: string }) {
+  const ar = lang === "ar";
+  return (
+    <div style={{ display: "grid", gap: ".1rem" }}>
+      <p className="small muted" style={{ margin: 0 }}>
+        {ar ? "منشورة في صفحة التوظيف عند " : "Posted on "}
+        <bdi>{company}</bdi>
+        {ar ? "" : "'s careers page"}
+      </p>
+      <a
+        className="btn-text"
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{ minHeight: "2.75rem", display: "inline-flex", gap: ".35rem", alignItems: "center", justifySelf: "start" }}
+      >
+        <Icon name="ext" />
+        {ar ? "الإعلان الأصلي" : "View the original posting"}
+        <span className="sr-only">{ar ? "(يفتح في تبويب جديد)" : "(opens in a new tab)"}</span>
+      </a>
+    </div>
   );
 }
