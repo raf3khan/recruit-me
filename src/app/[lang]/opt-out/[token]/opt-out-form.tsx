@@ -31,7 +31,7 @@ export function OptOutForm({ lang, token, masked, done: initiallyDone }: { lang:
     <section className="card" style={{ display: "grid", gap: ".7rem" }}>
       <span className="mark" style={{ background: "var(--mint)", color: "var(--ink)" }}><Icon name="mail" /></span>
       <h2>{t("You got an email from someone looking for a job", "وصلك إيميل من شخص يبحث عن وظيفة")}</h2>
-      <p style={{ margin: 0 }}>{t("They wrote it with help from the Wadhifa app and sent it from their own inbox.", "كتبه بمساعدة تطبيق وظيفة وأرسله من بريده الشخصي.")}</p>
+      <p style={{ margin: 0 }}>{t("They wrote it with help from the Wadhifa app and sent it from their own inbox.", "انكتب بمساعدة تطبيق وظيفة وانرسل من البريد الشخصي للمرسل.")}</p>
       <p className="small muted" style={{ margin: 0 }}>
         {t("Address: ", "العنوان: ")}
         <bdi dir="ltr" className="addr">{masked}</bdi>

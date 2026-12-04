@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { and, count, countDistinct, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import {
@@ -7,6 +7,7 @@ import {
   feedJobs,
   mailConnections,
   outreachEmails,
+  outreachSends,
   suppressions,
   type Contact,
   type MailConnection,
@@ -88,20 +89,35 @@ async function suppressedSet(db: Db, hashes: string[]): Promise<Set<string>> {
 async function busyRecipients(db: Db, userId: string, hashes: string[], now: Date): Promise<Set<string>> {
   if (hashes.length === 0) return new Set();
   const since = new Date(now.getTime() - OUTREACH_RULES.perRecipientWindowDays * 86_400_000);
+  // Counted from outreach_sends, which outlives account deletion, so deleting and re-joining doesn't reset it.
   const rows = await db
-    .select({ h: outreachEmails.recipientHash, n: countDistinct(outreachEmails.userId) })
-    .from(outreachEmails)
-    .where(and(inArray(outreachEmails.recipientHash, hashes), eq(outreachEmails.status, "sent"), gte(outreachEmails.sentAt, since), ne(outreachEmails.userId, userId)))
-    .groupBy(outreachEmails.recipientHash);
+    .select({ h: outreachSends.recipientHash, n: countDistinct(outreachSends.senderHash) })
+    .from(outreachSends)
+    .where(and(inArray(outreachSends.recipientHash, hashes), gte(outreachSends.sentAt, since), ne(outreachSends.senderHash, senderHash(userId))))
+    .groupBy(outreachSends.recipientHash);
   return new Set(rows.filter((r) => Number(r.n) >= OUTREACH_RULES.perRecipientCandidates).map((r) => r.h));
 }
 
+/** Not reversible to the candidate once their account is gone; only tells candidates apart. */
+function senderHash(userId: string): string {
+  return createHash("sha256").update(`wadhifa-sender:${userId}`).digest("hex");
+}
+
+/** The key for a company's contacts and lookup cache: its site host, else its name. */
+function contactKey(site: string | null, company: string, jobId: string): string {
+  // Job-board hosts are shared by many employers, so they are never the key.
+  return hostOf(site) ?? `company:${company.trim().toLowerCase() || jobId}`;
+}
+
 async function saveContacts(db: Db, found: ReturnType<typeof extractContacts>, company: string, domain: string, now: Date) {
+  // An address that opted out is never stored again (only its hash is kept).
+  const blocked = await suppressedSet(db, found.map((c) => emailHash(c.email)));
   for (const c of found) {
+    if (blocked.has(emailHash(c.email))) continue;
     await db
       .insert(contacts)
       .values({ ...c, emailHash: emailHash(c.email), company, domain, foundAt: now, lastSeenAt: now })
-      .onConflictDoUpdate({ target: contacts.email, set: { company, domain, lastSeenAt: now, name: c.name ?? sql`${contacts.name}`, role: c.role ?? sql`${contacts.role}`, sourceUrl: c.sourceUrl, sourceKind: c.sourceKind } });
+      .onConflictDoUpdate({ target: [contacts.domain, contacts.email], set: { lastSeenAt: now, name: c.name ?? sql`${contacts.name}`, role: c.role ?? sql`${contacts.role}` } });
   }
 }
 
@@ -121,18 +137,19 @@ export async function findContacts(
   if (!pack) throw new OutreachRefused("not_prepared");
   const employer = await employerFor(db, job.feedJobId, job.company);
   if (!employer.outreach) return { state: "off", contacts: [], lookupLimited: false };
+  // No paid lookup for a candidate who can't send this month.
+  if (!(await getOutreach(db, user, jobId)) && (await emailUsage(db, user, now)).left <= 0) throw new LimitReached();
 
   const company = job.company ?? "";
   // The mock finder reads a made-up .example site, never the real one (test mode only).
   const mock = finder?.name === "mock";
   const site = mock ? (company && isTestMode() ? mockSiteFor(company) : null) : employer.site;
   // One key per company for the cache and the contact list.
-  // Without a known site, key on the company name: job-board hosts are shared by many employers.
-  const domain = hostOf(employer.site) ?? `company:${company.trim().toLowerCase() || job.id}`;
+  const domain = contactKey(employer.site, company, job.id);
 
   // 1. The job post (free). Its addresses are the employer's own words.
   const postPage: SourcePage = { url: job.url ?? "job-post", text: job.description, kind: "job_post" };
-  const postFound = extractContacts([postPage], { companyDomain: hostOf(employer.site), suppressed: new Set() });
+  const postFound = extractContacts([postPage], { companyDomain: hostOf(employer.site), companyName: company, suppressed: new Set() });
   await saveContacts(db, postFound, company, domain, now);
 
   // 2. The company site (paid), unless the post already names a person.
@@ -142,7 +159,7 @@ export async function findContacts(
     const [cached] = await db
       .select({ id: contactLookups.id })
       .from(contactLookups)
-      .where(and(eq(contactLookups.domain, domain), gte(contactLookups.ranAt, cacheSince)))
+      .where(and(eq(contactLookups.domain, domain), gte(contactLookups.ranAt, cacheSince), gte(contactLookups.found, 0)))
       .limit(1);
     if (!cached) {
       const [{ n }] = await db
@@ -152,16 +169,16 @@ export async function findContacts(
       if (n >= OUTREACH_RULES.lookupsPerDay) {
         lookupLimited = true;
       } else {
-        let pages: SourcePage[] = [];
-        let credits = 0;
         try {
-          ({ pages, credits } = await finder.pages({ company, site }));
+          const { pages, credits } = await finder.pages({ company, site });
+          const siteFound = extractContacts(pages, { companyDomain: hostOf(site), suppressed: new Set() });
+          await saveContacts(db, siteFound, company, domain, now);
+          await db.insert(contactLookups).values({ domain, userId: user.id, finder: finder.name, credits, found: siteFound.length, ranAt: now });
         } catch (error) {
+          // A failed lookup counts toward the candidate's day but doesn't fill the 30-day cache.
           console.error("contact lookup failed", error);
+          await db.insert(contactLookups).values({ domain, userId: user.id, finder: finder.name, found: -1, ranAt: now });
         }
-        const siteFound = extractContacts(pages, { companyDomain: hostOf(site), suppressed: new Set() });
-        await saveContacts(db, siteFound, company, domain, now);
-        await db.insert(contactLookups).values({ domain, userId: user.id, finder: finder.name, credits, found: siteFound.length, ranAt: now });
       }
     }
   }
@@ -189,17 +206,20 @@ export async function draftOutreach(db: Db, user: User, jobId: string, contactId
   const { job, pack } = await getJob(db, user, jobId);
   if (!pack || !user.profile) throw new OutreachRefused("not_prepared");
   const existing = await getOutreach(db, user, jobId);
-  if (existing?.status === "sent") throw new OutreachRefused("already_sent");
+  if (existing && existing.status !== "draft") throw new OutreachRefused("already_sent");
   const [contact] = await db.select().from(contacts).where(eq(contacts.id, contactId));
   if (!contact) throw new NotFound();
   // Only a contact found for this job's company may be chosen.
   const employer = await employerFor(db, job.feedJobId, job.company);
   if (!employer.outreach) throw new OutreachRefused("outreach_off");
-  if (contact.company !== (job.company ?? "")) throw new NotFound();
+  if (contact.domain !== contactKey(employer.site, job.company ?? "", job.id)) throw new NotFound();
+  // Same contact as the current draft: keep it, no new model call.
+  if (existing && existing.contactId === contact.id) return existing;
+  if (!existing && (await emailUsage(db, user)).left <= 0) throw new LimitReached();
   if ((await suppressedSet(db, [contact.emailHash])).size > 0) throw new OutreachRefused("suppressed");
 
   const { subject, body } = await writeOutreachEmail(llm, user.profile, pack.pack.analysis, { title: job.title, company: job.company, location: job.location, description: job.description, url: job.url }, contact);
-  const warnings = checkOutreach(user.profile, body, `${job.title} ${job.company ?? ""}`);
+  const warnings = checkOutreach(user.profile, body, `${job.title} ${job.company ?? ""}`, subject);
   const values = { contactId: contact.id, recipientEmail: contact.email, recipientHash: contact.emailHash, subject, body, warnings, status: "draft" as const };
   if (existing) {
     const [row] = await db.update(outreachEmails).set(values).where(eq(outreachEmails.id, existing.id)).returning();
@@ -213,12 +233,12 @@ export async function draftOutreach(db: Db, user: User, jobId: string, contactId
 export async function saveOutreachDraft(db: Db, user: User, jobId: string, subject: string, body: string): Promise<OutreachEmail> {
   const row = await getOutreach(db, user, jobId);
   if (!row) throw new NotFound();
-  if (row.status === "sent") throw new OutreachRefused("already_sent");
+  if (row.status !== "draft") throw new OutreachRefused("already_sent");
   const text = body.replace(/\r\n/g, "\n").trim().slice(0, 4000);
   const subj = cleanSubject(subject);
   if (!text || !subj) throw new OutreachRefused("empty");
   const { job } = await getJob(db, user, jobId);
-  const warnings: Warning[] = user.profile ? checkOutreach(user.profile, text, `${job.title} ${job.company ?? ""}`) : [];
+  const warnings: Warning[] = user.profile ? checkOutreach(user.profile, text, `${job.title} ${job.company ?? ""}`, subj) : [];
   const [saved] = await db.update(outreachEmails).set({ subject: subj, body: text, warnings }).where(eq(outreachEmails.id, row.id)).returning();
   return saved;
 }
@@ -235,7 +255,7 @@ export async function emailUsage(db: Db, user: Pick<User, "id" | "plan">, now = 
     db
       .select({ n: count() })
       .from(outreachEmails)
-      .where(and(eq(outreachEmails.userId, user.id), eq(outreachEmails.status, "sent"), gte(outreachEmails.sentAt, since)))
+      .where(and(eq(outreachEmails.userId, user.id), inArray(outreachEmails.status, ["sending", "sent"]), gte(outreachEmails.sentAt, since)))
       .then(([r]) => Number(r?.n ?? 0));
   const [used, today] = await Promise.all([sent(monthStart(now)), sent(dayStart(now))]);
   const limit = PLAN_LIMITS[user.plan].emails;
@@ -277,40 +297,65 @@ export async function sendOutreach(
   user: User,
   jobId: string,
   sender: MailSender | null,
-  appUrl: string,
+  appUrl: string | null,
   now = new Date(),
 ): Promise<OutreachEmail> {
   const row = await getOutreach(db, user, jobId);
   if (!row) throw new NotFound();
-  if (row.status === "sent") throw new OutreachRefused("already_sent");
-  if (!sender) throw new OutreachRefused("unavailable");
+  if (row.status !== "draft") throw new OutreachRefused("already_sent");
+  if (!sender || !appUrl) throw new OutreachRefused("unavailable");
   const { job, pack } = await getJob(db, user, jobId);
   if (!pack) throw new OutreachRefused("not_prepared");
   const employer = await employerFor(db, job.feedJobId, job.company);
   if (!employer.outreach || isEuUk(row.recipientEmail)) throw new OutreachRefused("outreach_off");
 
-  const usage = await emailUsage(db, user, now);
-  if (usage.left <= 0) throw new LimitReached();
-  if (usage.today >= OUTREACH_RULES.dailyNew) throw new OutreachRefused("daily_cap");
-  if ((await suppressedSet(db, [row.recipientHash])).size > 0) throw new OutreachRefused("suppressed");
-  if ((await busyRecipients(db, user.id, [row.recipientHash], now)).size > 0) throw new OutreachRefused("recipient_busy");
   const connection = await activeConnection(db, user);
   if (!connection) throw new OutreachRefused("not_connected");
+
+  // Check the caps and claim the draft under locks, so two taps at once can't both pass.
+  await db.transaction(async (tx) => {
+    const t = tx as unknown as Db;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${user.id}))`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${row.recipientHash}))`);
+    const usage = await emailUsage(t, user, now);
+    if (usage.left <= 0) throw new LimitReached();
+    if (usage.today >= OUTREACH_RULES.dailyNew) throw new OutreachRefused("daily_cap");
+    if ((await suppressedSet(t, [row.recipientHash])).size > 0) throw new OutreachRefused("suppressed");
+    if ((await busyRecipients(t, user.id, [row.recipientHash], now)).size > 0) throw new OutreachRefused("recipient_busy");
+    const claimed = await tx
+      .update(outreachEmails)
+      .set({ status: "sending", sentAt: now })
+      .where(and(eq(outreachEmails.id, row.id), eq(outreachEmails.status, "draft")))
+      .returning({ id: outreachEmails.id });
+    if (claimed.length === 0) throw new OutreachRefused("already_sent");
+    await tx
+      .insert(outreachSends)
+      .values({ optOutToken: row.optOutToken, recipientHash: row.recipientHash, masked: maskEmail(row.recipientEmail), senderHash: senderHash(user.id), sentAt: now })
+      .onConflictDoUpdate({ target: outreachSends.optOutToken, set: { sentAt: now } });
+  });
 
   const [contact] = row.contactId ? await db.select().from(contacts).where(eq(contacts.id, row.contactId)) : [];
   const optOutUrl = `${appUrl.replace(/\/$/, "")}/en/opt-out/${row.optOutToken}`;
   const text = composeEmail(row.body, user.profile?.fullName ?? "", contact?.sourceUrl ?? "", optOutUrl);
-  const { providerMessageId } = await sender.send(connection, {
-    from: { name: user.profile?.fullName ?? "", address: connection.accountEmail },
-    to: normaliseEmail(row.recipientEmail),
-    subject: cleanSubject(row.subject),
-    text,
-    attachments: await attachments(pack.pack.resume, pack.letter),
-  });
+  let providerMessageId: string | undefined;
+  try {
+    ({ providerMessageId } = await sender.send(connection, {
+      from: { name: (user.profile?.fullName ?? "").replace(/[\r\n]+/g, " ").trim(), address: connection.accountEmail },
+      to: normaliseEmail(row.recipientEmail),
+      subject: cleanSubject(row.subject),
+      text,
+      attachments: await attachments(pack.pack.resume, pack.letter),
+    }));
+  } catch (error) {
+    // Not sent: give the draft back and free the caps.
+    await db.update(outreachEmails).set({ status: "draft", sentAt: null }).where(eq(outreachEmails.id, row.id));
+    await db.delete(outreachSends).where(eq(outreachSends.optOutToken, row.optOutToken));
+    throw error;
+  }
 
   const [sent] = await db
     .update(outreachEmails)
-    .set({ status: "sent", sentAt: now, sender: sender.name, providerMessageId })
+    .set({ status: "sent", sender: sender.name, providerMessageId })
     .where(eq(outreachEmails.id, row.id))
     .returning();
   if (contact) await db.update(contacts).set({ lastUsedAt: now }).where(eq(contacts.id, contact.id));
@@ -371,12 +416,13 @@ export type EmailPanel = Awaited<ReturnType<typeof emailPanel>>;
 /** The recipient's opt-out page. Public: the token is the only key. */
 export async function optOutInfo(db: Db, token: string): Promise<{ done: boolean; masked: string } | null> {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
+  // outreach_sends keeps the link working after the candidate deletes their account.
   const [row] = await db
-    .select({ hash: outreachEmails.recipientHash, email: outreachEmails.recipientEmail })
-    .from(outreachEmails)
-    .where(eq(outreachEmails.optOutToken, token));
+    .select({ hash: outreachSends.recipientHash, masked: outreachSends.masked })
+    .from(outreachSends)
+    .where(eq(outreachSends.optOutToken, token));
   if (!row) return null;
-  return { done: (await suppressedSet(db, [row.hash])).size > 0, masked: maskEmail(row.email) };
+  return { done: (await suppressedSet(db, [row.hash])).size > 0, masked: row.masked };
 }
 
 /** "sara@lucidya.com" -> "s•••@lucidya.com": enough to recognise, nothing about the candidate. */
@@ -388,7 +434,7 @@ export function maskEmail(email: string): string {
 /** Suppresses the recipient platform-wide and forgets their address. */
 export async function optOut(db: Db, token: string): Promise<boolean> {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return false;
-  const [row] = await db.select({ hash: outreachEmails.recipientHash }).from(outreachEmails).where(eq(outreachEmails.optOutToken, token));
+  const [row] = await db.select({ hash: outreachSends.recipientHash }).from(outreachSends).where(eq(outreachSends.optOutToken, token));
   if (!row) return false;
   await db.insert(suppressions).values({ emailHash: row.hash, reason: "opt_out" }).onConflictDoNothing();
   await db.delete(contacts).where(eq(contacts.emailHash, row.hash));
@@ -406,5 +452,8 @@ export async function purgeOutreach(db: Db, now = new Date()): Promise<{ contact
     .delete(outreachEmails)
     .where(and(eq(outreachEmails.status, "draft"), lt(outreachEmails.createdAt, cutoff)))
     .returning({ id: outreachEmails.id });
+  // Lookups: the cache needs 30 days; who looked up a company is kept for one day only.
+  await db.delete(contactLookups).where(lt(contactLookups.ranAt, new Date(now.getTime() - OUTREACH_RULES.lookupCacheDays * 86_400_000)));
+  await db.update(contactLookups).set({ userId: null }).where(lt(contactLookups.ranAt, new Date(now.getTime() - 2 * 86_400_000)));
   return { contacts: gone.length, drafts: drafts.length };
 }

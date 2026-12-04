@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import * as service from "@/lib/app/service";
 import { seal, sealingKey, unseal } from "@/lib/crypto/seal";
 import { openDb, type Db } from "@/lib/db";
-import { applications, contactLookups, contacts, outreachEmails, suppressions, users, type User } from "@/lib/db/schema";
+import { applications, contactLookups, contacts, outreachEmails, outreachSends, suppressions, users, type User } from "@/lib/db/schema";
 import { MockProvider } from "@/lib/llm/mock";
 import { addWorkingDays, dayStart } from "@/lib/outreach/days";
 import { bodyWords, checkOutreach, cleanSubject, composeEmail } from "@/lib/outreach/draft";
@@ -215,13 +215,16 @@ describe("draft and send", () => {
 
   it("refuses at the monthly limit (Free: 3)", async () => {
     const user = await candidate("free");
+    const job = await ready(user);
     for (let i = 0; i < 3; i++) {
       const j = await service.addJob(db, user, SAMPLE_JOB);
       await db.insert(outreachEmails).values({ userId: user.id, jobId: j.id, recipientEmail: `x${i}@a.sa`, recipientHash: `h${i}`, subject: "s", body: "b", status: "sent", sentAt: new Date(), optOutToken: `tok-${i}-aaaaaaaaaaaaaaaaaaaa` });
     }
-    const job = await ready(user);
     await expect(outreach.sendOutreach(db, user, job.id, new MockMailSender(), "https://app.test")).rejects.toBeInstanceOf(service.LimitReached);
     expect(MockMailSender.outbox).toHaveLength(0);
+    // No paid lookup or new draft once the month is used up.
+    const next = await preparedJob(user);
+    await expect(outreach.findContacts(db, user, next.id, pageFinder(["careers@tamara.co"]))).rejects.toBeInstanceOf(service.LimitReached);
   });
 
   it("refuses the 11th email in one Riyadh day", async () => {
@@ -236,9 +239,7 @@ describe("draft and send", () => {
 
   it("refuses a recipient 3 other candidates emailed in 30 days", async () => {
     for (let i = 0; i < 3; i++) {
-      const other = await candidate("plus");
-      const j = await service.addJob(db, other, SAMPLE_JOB);
-      await db.insert(outreachEmails).values({ userId: other.id, jobId: j.id, recipientEmail: "sara@tamara.co", recipientHash: emailHash("sara@tamara.co"), subject: "s", body: "b", status: "sent", sentAt: new Date(), optOutToken: `other-${i}-aaaaaaaaaaaaaaaaaaaa` });
+      await db.insert(outreachSends).values({ optOutToken: `other-${i}-aaaaaaaaaaaaaaaaaaaa`, recipientHash: emailHash("sara@tamara.co"), masked: "s•••@tamara.co", senderHash: `other-${i}` });
     }
     const user = await candidate("plus");
     const job = await ready(user, ["Talent Lead: sara@tamara.co", "careers@tamara.co"]);
@@ -257,18 +258,87 @@ describe("draft and send", () => {
 });
 
 describe("opt-out, purge, export", () => {
-  it("opting out suppresses the address, forgets the contact and blocks later sends", async () => {
+  it("opting out suppresses the address, forgets the contact and never stores it again", async () => {
     const user = await candidate("plus");
     const job = await preparedJob(user);
     const { contacts: found } = await outreach.findContacts(db, user, job.id, pageFinder(["Talent Lead: sara@tamara.co"]));
     const draft = await outreach.draftOutreach(db, user, job.id, found[0].id, new MockProvider());
     await outreach.connectMockInbox(db, user);
+    // The link exists only in a sent email.
+    expect(await outreach.optOutInfo(db, draft.optOutToken)).toBeNull();
+    await outreach.sendOutreach(db, user, job.id, new MockMailSender(), "https://app.test");
     expect(await outreach.optOutInfo(db, draft.optOutToken)).toEqual({ done: false, masked: "s•••@tamara.co" });
     expect(await outreach.optOut(db, draft.optOutToken)).toBe(true);
     expect(await db.select().from(suppressions)).toHaveLength(1);
     expect(await db.select().from(contacts).where(eq(contacts.email, "sara@tamara.co"))).toHaveLength(0);
-    await expect(outreach.sendOutreach(db, user, job.id, new MockMailSender(), "https://app.test")).rejects.toThrow("suppressed");
+    // Another candidate's job post lists her again: she is not stored or offered.
+    const other = await candidate("plus");
+    const job2 = await preparedJob(other, "Tamara", `${SAMPLE_JOB.description}\nHiring Manager: sara@tamara.co`);
+    const again = await outreach.findContacts(db, other, job2.id, pageFinder(["Talent Lead: sara@tamara.co"]));
+    expect(again.contacts.map((c) => c.email)).not.toContain("sara@tamara.co");
+    expect(await db.select().from(contacts).where(eq(contacts.email, "sara@tamara.co"))).toHaveLength(0);
     expect(await outreach.optOutInfo(db, "not-a-real-token-at-all-xxxx")).toBeNull();
+  });
+
+  it("the opt-out link and the per-recipient count survive the candidate deleting their account", async () => {
+    const user = await candidate("plus");
+    const job = await preparedJob(user);
+    const { contacts: found } = await outreach.findContacts(db, user, job.id, pageFinder(["Talent Lead: sara@tamara.co"]));
+    const draft = await outreach.draftOutreach(db, user, job.id, found[0].id, new MockProvider());
+    await outreach.connectMockInbox(db, user);
+    await outreach.sendOutreach(db, user, job.id, new MockMailSender(), "https://app.test");
+    await service.deleteAccount(db, user);
+    expect(await db.select().from(outreachEmails)).toHaveLength(0);
+    expect(await outreach.optOutInfo(db, draft.optOutToken)).toEqual({ done: false, masked: "s•••@tamara.co" });
+    const [send] = await db.select().from(outreachSends);
+    expect(send.senderHash).not.toContain(user.id);
+    expect(await outreach.optOut(db, draft.optOutToken)).toBe(true);
+  });
+
+  it("two send taps at once send one email", async () => {
+    const user = await candidate("plus");
+    const job = await preparedJob(user);
+    const { contacts: found } = await outreach.findContacts(db, user, job.id, pageFinder(["Talent Lead: sara@tamara.co"]));
+    await outreach.draftOutreach(db, user, job.id, found[0].id, new MockProvider());
+    await outreach.connectMockInbox(db, user);
+    const results = await Promise.allSettled([
+      outreach.sendOutreach(db, user, job.id, new MockMailSender(), "https://app.test"),
+      outreach.sendOutreach(db, user, job.id, new MockMailSender(), "https://app.test"),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(MockMailSender.outbox).toHaveLength(1);
+  });
+
+  it("a failed send gives the draft back and frees the caps", async () => {
+    const user = await candidate("plus");
+    const job = await preparedJob(user);
+    const { contacts: found } = await outreach.findContacts(db, user, job.id, pageFinder(["Talent Lead: sara@tamara.co"]));
+    await outreach.draftOutreach(db, user, job.id, found[0].id, new MockProvider());
+    await outreach.connectMockInbox(db, user);
+    const broken = { name: "mock" as const, async send(): Promise<{ providerMessageId: string }> { throw new Error("smtp down"); } };
+    await expect(outreach.sendOutreach(db, user, job.id, broken as unknown as MockMailSender, "https://app.test")).rejects.toThrow("smtp down");
+    expect((await outreach.getOutreach(db, user, job.id))!.status).toBe("draft");
+    expect(await db.select().from(outreachSends)).toHaveLength(0);
+    expect((await outreach.emailUsage(db, user)).used).toBe(0);
+  });
+
+  it("a failed lookup doesn't block the company for 30 days", async () => {
+    const user = await candidate("plus");
+    const job = await preparedJob(user);
+    const failing: ContactFinder = { name: "firecrawl", async pages() { throw new Error("timeout"); } };
+    await outreach.findContacts(db, user, job.id, failing);
+    const finder = pageFinder(["careers@tamara.co"]);
+    const result = await outreach.findContacts(db, user, job.id, finder);
+    expect(finder.calls).toBe(1);
+    expect(result.contacts.map((c) => c.email)).toEqual(["careers@tamara.co"]);
+  });
+
+  it("a pasted job can't claim another company's address", async () => {
+    const user = await candidate("plus");
+    const job = await service.addJob(db, user, { ...SAMPLE_JOB, company: "Acme Trading", description: `${SAMPLE_JOB.description}\nContact sara.alharbi@tamara.co or hr@acmetrading.com. logo@2x.png` });
+    await service.prepareJob(db, user, job.id, new MockProvider());
+    const result = await outreach.findContacts(db, user, job.id, null);
+    expect(result.contacts.map((c) => c.email)).toEqual(["hr@acmetrading.com"]);
   });
 
   it("deletes contacts nobody used for 90 days", async () => {

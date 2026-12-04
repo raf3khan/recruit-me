@@ -38,10 +38,10 @@ export function bodyWords(body: string): number {
 
 /** Flags numbers the profile doesn't have and a length outside the range. Never edits the text. */
 /** `jobText` is the job title and company: a number there (a programme year) is not a claim. */
-export function checkOutreach(profile: CandidateProfile, body: string, jobText = ""): Warning[] {
+export function checkOutreach(profile: CandidateProfile, body: string, jobText = "", subject = ""): Warning[] {
   const warnings: Warning[] = [];
   const known = new Set([...numbersIn(profileCorpus(profile)), ...numbersIn(jobText)]);
-  const bad = numbersIn(body).filter((n) => !known.has(n));
+  const bad = [...new Set(numbersIn(`${subject}\n${body}`).filter((n) => !known.has(n)))];
   if (bad.length > 0) {
     warnings.push({ code: "unsupported_number", message: `The email mentions numbers not in your profile (${bad.join(", ")}). Check it before sending.`, items: bad });
   }

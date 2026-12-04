@@ -49,7 +49,7 @@ export function emailBlock(panel: EmailPanel, plan: User["plan"]): "off" | "mont
   if (panel.draft?.status === "draft") return panel.usage.today >= OUTREACH_RULES.dailyNew ? "day_send" : null;
   if (panel.usage.left <= 0 && plan === "plus") return "month_max";
   if (panel.usage.today >= OUTREACH_RULES.dailyNew) return "day_send";
-  if (panel.lookupsLeft <= 0) return "day_lookup";
+  // Reaching today's lookups doesn't block: the job post and cached companies still work.
   return null;
 }
 
@@ -505,7 +505,7 @@ export function EmailFlow(props: {
           <b>{t("These numbers aren't in your profile. Check them before sending:", "هالأرقام مو موجودة في ملفك، راجعها قبل الإرسال:", "هالأرقام مو موجودة في ملفك، راجعيها قبل الإرسال:")}</b>
           <p style={{ margin: ".3rem 0 0" }}>
             {[...new Set(flagged.flatMap((w) => w.items ?? []))].map((n, i) => (
-              <span key={n}>{i > 0 && "، "}<bdi dir="ltr">{n}</bdi></span>
+              <span key={n}>{i > 0 && (lang === "ar" ? "، " : ", ")}<bdi dir="ltr">{n}</bdi></span>
             ))}
           </p>
         </div>

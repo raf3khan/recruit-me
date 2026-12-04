@@ -206,7 +206,7 @@ export const subscriptions = pgTable(
 
 export const contactKind = pgEnum("contact_kind", ["person", "role_inbox"]);
 export const contactSource = pgEnum("contact_source", ["job_post", "company_site"]);
-export const outreachStatus = pgEnum("outreach_status", ["draft", "sent", "failed"]);
+export const outreachStatus = pgEnum("outreach_status", ["draft", "sending", "sent", "failed"]);
 export const suppressionReason = pgEnum("suppression_reason", ["opt_out", "bounce", "manual"]);
 export const mailProvider = pgEnum("mail_provider", ["mock", "google", "microsoft"]);
 
@@ -225,7 +225,7 @@ export const contacts = pgTable(
     role: text("role"),
     kind: contactKind("kind").notNull(),
     company: text("company").notNull(),
-    /** The company key the lookup ran for (site host, or the job's host). */
+    /** The company key the lookup ran for: the employer's site host, or "company:<name>". */
     domain: text("domain").notNull(),
     sourceUrl: text("source_url").notNull(),
     sourceKind: contactSource("source_kind").notNull(),
@@ -233,7 +233,7 @@ export const contacts = pgTable(
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   },
-  (t) => [uniqueIndex("contacts_email_idx").on(t.email), index("contacts_domain_idx").on(t.domain)],
+  (t) => [uniqueIndex("contacts_domain_email_idx").on(t.domain, t.email), index("contacts_hash_idx").on(t.emailHash)],
 );
 
 /** One row per paid company lookup: the 30-day cache and the credit log. No personal data. */
@@ -245,6 +245,7 @@ export const contactLookups = pgTable(
     userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
     finder: text("finder").notNull(),
     credits: integer("credits").notNull().default(0),
+    /** Addresses found; -1 when the lookup failed (counts toward the day, not the cache). */
     found: integer("found").notNull().default(0),
     ranAt: timestamp("ran_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -284,6 +285,23 @@ export const outreachEmails = pgTable(
 );
 
 /** Platform-wide do-not-email list. Only the SHA-256 of the address is kept. */
+/**
+ * One row per email sent (or being sent), kept apart from the candidate's data so it survives
+ * account deletion: the opt-out link keeps working and the per-recipient cap still holds.
+ * No address and no user id: a hash of each, and the masked address the opt-out page shows.
+ */
+export const outreachSends = pgTable(
+  "outreach_sends",
+  {
+    optOutToken: text("opt_out_token").primaryKey(),
+    recipientHash: text("recipient_hash").notNull(),
+    masked: text("masked").notNull(),
+    senderHash: text("sender_hash").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("outreach_sends_recipient_idx").on(t.recipientHash, t.sentAt)],
+);
+
 export const suppressions = pgTable("suppressions", {
   emailHash: text("email_hash").primaryKey(),
   reason: suppressionReason("reason").notNull(),

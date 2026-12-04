@@ -70,7 +70,9 @@ async function Review({ lang, params }: { lang: Lang; params: Promise<{ id: stri
   } catch (error) {
     console.error("[outreach] mail sender misconfigured", error);
   }
-  const email = sender ? await emailPanel(db, user, job.id, true, await appUrl()) : null;
+  // Email needs a sender and a fixed public address for the opt-out link (APP_URL).
+  const site = sender ? await appUrl() : null;
+  const email = sender && site ? await emailPanel(db, user, job.id, true, site) : null;
   return (
     <>
       {head}

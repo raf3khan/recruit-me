@@ -3,6 +3,7 @@ import type { Db } from "@/lib/db";
 import {
   applications,
   consents,
+  contactLookups,
   contacts,
   feedJobs,
   jobs,
@@ -258,7 +259,7 @@ export async function setPlan(db: Db, user: User, plan: User["plan"]) {
 
 /** Everything we hold about the user, for "Download my data" (PDPL right of access). */
 export async function exportData(db: Db, user: User) {
-  const [userJobs, userPacks, userApps, userConsents, userSubs, userOutreach, userInboxes] = await Promise.all([
+  const [userJobs, userPacks, userApps, userConsents, userSubs, userOutreach, userInboxes, userLookups] = await Promise.all([
     db.select().from(jobs).where(eq(jobs.userId, user.id)),
     db.select().from(packs).where(eq(packs.userId, user.id)),
     db.select().from(applications).where(eq(applications.userId, user.id)),
@@ -287,6 +288,10 @@ export async function exportData(db: Db, user: User) {
       .select({ provider: mailConnections.provider, accountEmail: mailConnections.accountEmail, createdAt: mailConnections.createdAt, revokedAt: mailConnections.revokedAt })
       .from(mailConnections)
       .where(eq(mailConnections.userId, user.id)),
+    db
+      .select({ company: contactLookups.domain, ranAt: contactLookups.ranAt })
+      .from(contactLookups)
+      .where(eq(contactLookups.userId, user.id)),
   ]);
   return {
     exportedAt: new Date().toISOString(),
@@ -307,6 +312,7 @@ export async function exportData(db: Db, user: User) {
     subscriptions: userSubs,
     outreachEmails: userOutreach,
     mailConnections: userInboxes,
+    contactLookups: userLookups,
   };
 }
 

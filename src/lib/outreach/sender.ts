@@ -12,6 +12,8 @@ export class MockMailSender implements MailSender {
     if (connection.provider !== "mock") throw new Error("The mock sender only sends from a mock inbox.");
     const id = `mock-${MockMailSender.outbox.length + 1}-${Date.now()}`;
     MockMailSender.outbox.push({ ...email, id });
+    // The hosted test site runs for weeks: keep only the latest 50.
+    if (MockMailSender.outbox.length > 50) MockMailSender.outbox.splice(0, MockMailSender.outbox.length - 50);
     return { providerMessageId: id };
   }
 }

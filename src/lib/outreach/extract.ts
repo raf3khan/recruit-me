@@ -34,6 +34,20 @@ export function hostOf(url: string | null | undefined): string | null {
   }
 }
 
+const NOT_A_TLD = /^(png|jpe?g|gif|webp|svg|pdf|docx?|css|js)$/i;
+const GENERIC_WORDS = new Set(["the", "and", "group", "company", "holding", "holdings", "inc", "ltd", "llc", "co", "saudi", "arabia", "uae", "gulf", "international", "tech", "technology", "technologies", "solutions", "services", "sample"]);
+
+/** True when the email's domain carries a distinctive word of the company's name (or all of it). */
+export function domainNamesCompany(emailDomain: string, company: string): boolean {
+  const host = emailDomain.toLowerCase().split(".").slice(0, -1).join("").replace(/[^a-z0-9]/g, "");
+  const slug = company.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  if (slug.length >= 3 && host.includes(slug)) return true;
+  return company
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .some((w) => w.length >= 3 && !GENERIC_WORDS.has(w) && host.includes(w));
+}
+
 function domainMatches(emailDomain: string, companyDomain: string): boolean {
   return emailDomain === companyDomain || emailDomain.endsWith(`.${companyDomain}`) || companyDomain.endsWith(`.${emailDomain}`);
 }
@@ -72,6 +86,12 @@ export function splitNameRole(line: string): { name: string | null; role: string
 export interface ExtractRules {
   /** The employer's site host ("tamara.co"). Company-site addresses must be on it. */
   companyDomain: string | null;
+  /**
+   * The job's company, used only when the site is unknown (pasted jobs): a job-post address must
+   * then be on a domain that carries the company's name, so a pasted text can't claim another
+   * company's people.
+   */
+  companyName?: string;
   /** Hashes on the platform-wide suppression list. */
   suppressed: Set<string>;
 }
@@ -91,6 +111,7 @@ export function extractContacts(pages: SourcePage[], rules: ExtractRules): Found
       const [local, domain] = email.split("@");
       if (!local || !domain) continue;
       if (DROP_LOCAL.test(local)) continue;
+      if (NOT_A_TLD.test(domain.split(".").pop() ?? "")) continue;
       if (FREE_MAIL.test(domain)) continue;
       if (isEuUk(email)) continue;
       if (rules.suppressed.has(emailHash(email))) continue;
@@ -98,6 +119,7 @@ export function extractContacts(pages: SourcePage[], rules: ExtractRules): Found
       // employer's own text, so its addresses count even when we don't know the site.
       if (page.kind === "company_site" && !(rules.companyDomain && domainMatches(domain, rules.companyDomain))) continue;
       if (page.kind === "job_post" && rules.companyDomain && !domainMatches(domain, rules.companyDomain)) continue;
+      if (page.kind === "job_post" && !rules.companyDomain && rules.companyName !== undefined && !domainNamesCompany(domain, rules.companyName)) continue;
 
       const kind = ROLE_INBOX.test(local) ? "role_inbox" : "person";
       const around = lineAround(page.text, m.index ?? 0, raw);
