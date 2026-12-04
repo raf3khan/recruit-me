@@ -22,7 +22,7 @@ export class MockProvider implements LlmProvider {
       case "analyze_job":
         return mockAnalysis(input.job as JobPosting);
       case "tailor_resume":
-        return mockTailor(input.profile as CandidateProfile, input.analysis as JobAnalysis);
+        return mockTailor(input.profile as CandidateProfile);
       case "write_cover_letter":
         return mockLetter(input.profile as CandidateProfile, input.job as JobPosting);
     }
@@ -61,13 +61,8 @@ function mockAnalysis(job: JobPosting): JobAnalysis {
   };
 }
 
-function mockTailor(profile: CandidateProfile, analysis: JobAnalysis): TailoredResume {
-  const field = profile.education[0]?.field;
+function mockTailor(profile: CandidateProfile): TailoredResume {
   return {
-    headline: [field ? `${field} Graduate` : "Recent Graduate", analysis.title].join(" | "),
-    summary: `Recent graduate applying for the ${analysis.title} role, with hands-on work in ${profile.skills
-      .slice(0, 3)
-      .join(", ")}.`,
     education: profile.education.map((e) => ({ id: e.id, bullets: e.highlights.slice(0, 3) })),
     experience: profile.experience.map((e) => ({ id: e.id, bullets: e.bullets.slice(0, 4) })),
     projects: profile.projects.map((p) => ({ id: p.id, bullets: p.bullets.slice(0, 4) })),

@@ -31,8 +31,9 @@ export const ResumeDocumentSchema = z.object({
     linkedin: z.string().nullable(),
     portfolio: z.string().nullable(),
   }),
-  headline: z.string(),
-  summary: z.string(),
+  /** Harvard format has no headline or summary; only packs made before Dec 2026 carry them. */
+  headline: z.string().optional(),
+  summary: z.string().optional(),
   education: z.array(EducationSchema),
   experience: z.array(ExperienceSchema),
   projects: z.array(ProjectSchema),
@@ -127,7 +128,6 @@ export function assembleResume(
   tailored: TailoredResume,
 ): { document: ResumeDocument; warnings: Warning[] } {
   const warnings: Warning[] = [];
-  const allNumbers = new Set(numbersIn(profileCorpus(profile)));
 
   // Education: every degree stays, in the model's order, missing ones appended.
   const pickedEducation = pickById(profile.education, tailored.education, "education", warnings);
@@ -177,14 +177,6 @@ export function assembleResume(
     }
   }
 
-  const summaryNumbers = unsupportedNumbers(`${tailored.headline} ${tailored.summary}`, allNumbers);
-  if (summaryNumbers.length > 0) {
-    warnings.push({
-      code: "unsupported_number",
-      message: `The summary mentions numbers not in your profile (${summaryNumbers.join(", ")}). Check it before using it.`,
-    });
-  }
-
   const location = [profile.city, profile.country].filter(Boolean).join(", ") || null;
 
   return {
@@ -197,8 +189,6 @@ export function assembleResume(
         linkedin: profile.linkedin,
         portfolio: profile.portfolio,
       },
-      headline: tailored.headline,
-      summary: tailored.summary,
       education,
       experience,
       projects,

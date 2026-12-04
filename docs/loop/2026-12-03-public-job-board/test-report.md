@@ -121,3 +121,15 @@ Script: `test-results/2026-12-03-public-job-board/retake.mjs`. I applied as a ne
 | S6 desktop logo | Pass | Pass | Logo visible at 1280 px (`board-desktop-*.png`) |
 
 Still open: the Arabic in-app location for cities outside the list (S2 leftover), and the minor F3 heuristic case.
+
+## Follow-ups (4 Dec)
+
+Done on the same branch after the hand-off:
+- **Copy through `t()`:** the board, job detail, not-found page, public header, intent banner and Apply button now use `translator(lang)` instead of ternaries. Public pages stay gender-neutral (no address form is passed).
+- **F3 graduate hint:** no change to the logic. The flagged jobs ("Car Salesman", "Material Flow Engineer", "Frontend Software Engineer", "Field Sales Representative") all say "0–2 years" or "fresh graduates" in their own description, so the hint is right by its definition. A unit test records the Car Salesman case.
+- **No headline or summary from the model:** the tailoring schema, prompt and mock no longer ask for them, since the Harvard CV leaves them out. `ResumeDocument` keeps both as optional fields so older packs still load.
+- **Board count:** the "all jobs" total uses a count query (`countFeedJobs`) instead of loading a page of rows.
+- **Not-found status:** a malformed board id now gets a real 404 from Proxy, with the same not-found screen. A well-formed id that matches no job still returns 200 with `noindex`: once Next streams the page the status is fixed, and checking the database in Proxy is not worth it for this.
+- **Onboarding resume:** `/onboard` without a step (after Apply or sign-in) resumes where the candidate left off (address, then CV, then "Check your details") instead of the first step. Checked in the browser.
+
+Checks: 108/108 tests, typecheck clean, lint 0 errors, smoke 30/30.

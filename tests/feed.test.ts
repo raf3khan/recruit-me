@@ -16,7 +16,7 @@ import { gccPlace } from "@/lib/feed/gcc";
 import { isGraduateFriendly, minYearsAsked } from "@/lib/feed/graduate";
 import { runFeed } from "@/lib/feed/run";
 import { insertSampleFeed } from "@/lib/feed/sample";
-import { listFeedJobs, MIN_DESCRIPTION } from "@/lib/feed/store";
+import { countFeedJobs, listFeedJobs, MIN_DESCRIPTION } from "@/lib/feed/store";
 import { cleanTitle, htmlToText } from "@/lib/feed/text";
 import type { Board, FetchJson } from "@/lib/feed/types";
 import * as llm from "@/lib/llm";
@@ -257,6 +257,13 @@ describe("board list and Apply", () => {
     const grads = await listFeedJobs(db, { grad: true });
     expect(grads.jobs.map((j) => j.title)).not.toContain("Senior Data Engineer");
     expect(grads.total).toBe(4);
+    expect(await countFeedJobs(db)).toBe(5);
+    expect(await countFeedJobs(db, { grad: true })).toBe(4);
+  });
+
+  it("marks a job asking 0-2 years as fitting graduates, whatever the field", () => {
+    // Tester's F3 "Car Salesman" case: the ad says 0-2 years, so a fresh graduate can apply.
+    expect(isGraduateFriendly("Car Salesman", "0-2 years of experience in sales or customer service.")).toBe(true);
   });
 
   it("lists graduate-friendly jobs first, then the rest, each newest first", async () => {

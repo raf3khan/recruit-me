@@ -5,8 +5,6 @@ import type { TailoredResume } from "@/lib/tailoring/schemas";
 
 function tailored(overrides: Partial<TailoredResume> = {}): TailoredResume {
   return {
-    headline: "Information Systems Graduate | Data Analysis",
-    summary: "Information Systems graduate with co-op experience building Power BI dashboards.",
     education: [{ id: "edu-0", bullets: ["Graduated with Second Class Honours"] }],
     experience: [{ id: "exp-0", bullets: ["Built Power BI dashboards tracking weekly complaint volumes"] }],
     projects: [{ id: "proj-0", bullets: ["Reached 78% accuracy predicting appointment no-shows"] }],
@@ -90,9 +88,10 @@ describe("assembleResume", () => {
     expect(warnings.map((w) => w.code)).toContain("missing_degree_restored");
   });
 
-  it("flags made-up numbers in the summary", () => {
-    const { warnings } = assembleResume(SAMPLE_PROFILE, tailored({ summary: "Graduate with 15 years of experience." }));
-    expect(warnings.map((w) => w.code)).toContain("unsupported_number");
+  it("writes no headline or summary (Harvard format)", () => {
+    const { document } = assembleResume(SAMPLE_PROFILE, tailored());
+    expect(document.headline).toBeUndefined();
+    expect(document.summary).toBeUndefined();
   });
 });
 

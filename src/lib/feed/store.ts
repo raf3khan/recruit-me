@@ -1,11 +1,11 @@
 import { and, count, desc, eq, isNull, max, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import { feedJobs, type FeedJob } from "@/lib/db/schema";
+import { isUuid } from "./ids";
+
+export { isUuid };
 
 /** Jobs with less text than this are kept but not listed: tailoring needs a real description. */
-/** A real uuid, checked before it reaches Postgres (a malformed one makes the query throw). */
-export const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-
 export const MIN_DESCRIPTION = 200;
 export const PAGE_SIZE = 30;
 
@@ -43,6 +43,12 @@ export async function listFeedJobs(db: Db, filters: BoardFilters): Promise<{ job
     db.select({ n: count() }).from(feedJobs).where(where),
   ]);
   return { jobs: rows.slice(0, page * PAGE_SIZE), more: rows.length > page * PAGE_SIZE, total: n };
+}
+
+/** How many open jobs match, without loading any rows. */
+export async function countFeedJobs(db: Db, filters: BoardFilters = {}): Promise<number> {
+  const [{ n }] = await db.select({ n: count() }).from(feedJobs).where(listable(filters));
+  return n;
 }
 
 export async function getFeedJob(db: Db, id: string): Promise<FeedJob | null> {

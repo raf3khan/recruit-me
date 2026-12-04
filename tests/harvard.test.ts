@@ -27,8 +27,6 @@ function readZipEntry(zip: Buffer, name: string): string {
 function sampleDoc() {
   const profile = assignIds(SAMPLE_PROFILE);
   const tailored: TailoredResume = {
-    headline: "Data Analyst | SQL | Power BI",
-    summary: "A model-written summary that Harvard format leaves out.",
     education: profile.education.map((e) => ({ id: e.id, bullets: e.highlights })),
     experience: profile.experience.map((e) => ({ id: e.id, bullets: e.bullets })),
     projects: profile.projects.map((p) => ({ id: p.id, bullets: p.bullets })),
@@ -38,7 +36,9 @@ function sampleDoc() {
     gaps: [],
     adviceAr: [],
   };
-  return { profile, doc: assembleResume(profile, tailored).document };
+  // A pack made before Dec 2026 still carries a headline and summary; the CV must leave them out.
+  const doc = { ...assembleResume(profile, tailored).document, headline: "Data Analyst | SQL | Power BI", summary: "A model-written summary that Harvard format leaves out." };
+  return { profile, doc };
 }
 
 describe("Harvard-format CV", () => {
@@ -49,8 +49,8 @@ describe("Harvard-format CV", () => {
     expect(blocks[1].kind).toBe("contact");
     expect(blocks[2]).toEqual({ kind: "heading", text: "Education" });
     const text = resumeToText(doc);
-    expect(text).not.toContain(doc.summary);
-    expect(text).not.toContain(doc.headline);
+    expect(text).not.toContain(doc.summary!);
+    expect(text).not.toContain(doc.headline!);
   });
 
   it("keeps the Harvard section order", () => {

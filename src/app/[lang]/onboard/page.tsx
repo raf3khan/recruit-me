@@ -16,10 +16,12 @@ import { CvForm } from "./cv-form";
 const STEPS = ["address", "cv", "check", "prefs", "done"] as const;
 type Step = (typeof STEPS)[number];
 
-async function Onboarding({ lang, step }: { lang: Lang; step: Step }) {
+async function Onboarding({ lang, step }: { lang: Lang; step: Step | null }) {
   const user = await requireUser(lang, { onboarded: false });
-  // Ask the form of address first; until then the copy is neutral.
-  const current: Step = user.addressForm === "neutral" ? "address" : !user.profile && step !== "address" ? "cv" : step;
+  // Ask the form of address first; until then the copy is neutral. Without a step in the URL
+  // (back from Apply or sign-in), resume where the candidate left off instead of starting over.
+  const wanted: Step = step ?? (user.profile ? "check" : "cv");
+  const current: Step = user.addressForm === "neutral" ? "address" : !user.profile && wanted !== "address" ? "cv" : wanted;
   const t = translator(lang, user.addressForm);
   const index = STEPS.indexOf(current);
   const p = user.profile;
@@ -209,6 +211,6 @@ export default async function Onboard({ params, searchParams }: PageProps<"/[lan
 
 async function StepFromQuery({ lang, searchParams }: { lang: Lang; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = (await searchParams).step;
-  const step = (STEPS as readonly string[]).includes(String(raw)) ? (raw as Step) : "address";
+  const step = (STEPS as readonly string[]).includes(String(raw)) ? (raw as Step) : null;
   return <Onboarding lang={lang} step={step} />;
 }
