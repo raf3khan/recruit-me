@@ -268,14 +268,19 @@ export async function exportData(db: Db, user: User) {
       .select({
         jobId: outreachEmails.jobId,
         to: outreachEmails.recipientEmail,
+        toName: contacts.name,
+        toRole: contacts.role,
+        foundOn: contacts.sourceUrl,
         subject: outreachEmails.subject,
         body: outreachEmails.body,
+        warnings: outreachEmails.warnings,
         status: outreachEmails.status,
         sender: outreachEmails.sender,
         sentAt: outreachEmails.sentAt,
         createdAt: outreachEmails.createdAt,
       })
       .from(outreachEmails)
+      .leftJoin(contacts, eq(contacts.id, outreachEmails.contactId))
       .where(eq(outreachEmails.userId, user.id)),
     // Never the sealed token.
     db

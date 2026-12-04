@@ -40,7 +40,8 @@ async function preparedJob(user: User, company = "Tamara", description = SAMPLE_
 /** A finder whose page lists the given lines on tamara.co. */
 function pageFinder(lines: string[]): ContactFinder & { calls: number } {
   return {
-    name: "mock",
+    // Acts like Firecrawl on the real site (the mock finder only reads made-up .example sites).
+    name: "firecrawl",
     calls: 0,
     async pages() {
       this.calls++;
@@ -318,8 +319,36 @@ describe("helpers", () => {
     expect(dayStart(new Date("2026-12-06T22:30:00Z")).toISOString()).toBe("2026-12-06T21:00:00.000Z");
   });
 
-  it("the mock finder lists a person, careers@ and press@ (press is dropped)", async () => {
-    const { pages } = await new MockContactFinder().pages({ company: "X", site: "https://x.example" });
-    expect(extractContacts(pages, { companyDomain: "x.example", suppressed: new Set() }).map((c) => c.email)).toEqual(["sara.alharbi@x.example", "careers@x.example"]);
+  it("the mock finder only uses a made-up .example site, never the real domain", async () => {
+    const { pages } = await new MockContactFinder().pages({ company: "Tamara", site: "https://tamara.co" });
+    expect(pages.every((p) => p.url.startsWith("https://tamara.example/"))).toBe(true);
+    expect(extractContacts(pages, { companyDomain: "tamara.example", suppressed: new Set() }).map((c) => c.email)).toEqual(["sara.alharbi@tamara.example", "careers@tamara.example"]);
+  });
+
+  it("test mode on a real employer offers only .example addresses from the mock", async () => {
+    const user = await candidate();
+    const job = await preparedJob(user, "Tamara");
+    const { contacts: found } = await outreach.findContacts(db, user, job.id, new MockContactFinder());
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.every((c) => c.email.endsWith(".example"))).toBe(true);
+  });
+
+  it("companies without a known site on the same job host get their own contacts", async () => {
+    const user = await candidate();
+    const url = "https://example.com/jobs/1";
+    const najd = await service.addJob(db, user, { ...SAMPLE_JOB, company: "Najd Logistics", url });
+    const rimal = await service.addJob(db, user, { ...SAMPLE_JOB, company: "Rimal Analytics", url });
+    for (const j of [najd, rimal]) await service.prepareJob(db, user, j.id, new MockProvider());
+    const a = await outreach.findContacts(db, user, najd.id, new MockContactFinder());
+    const b = await outreach.findContacts(db, user, rimal.id, new MockContactFinder());
+    expect(a.contacts.every((c) => c.email.endsWith("@najdlogistics.example"))).toBe(true);
+    expect(b.contacts.length).toBeGreaterThan(0);
+    expect(b.contacts.every((c) => c.email.endsWith("@rimalanalytics.example"))).toBe(true);
+  });
+
+  it("numbers from the job title are not flagged", () => {
+    const body = "Dear Sara,\n\nI am applying for the 2027 ADIA Residency Program.";
+    expect(checkOutreach(SAMPLE_PROFILE, body).map((w) => w.code)).toContain("unsupported_number");
+    expect(checkOutreach(SAMPLE_PROFILE, body, "2027 ADIA Residency Program ADIA").map((w) => w.code)).not.toContain("unsupported_number");
   });
 });

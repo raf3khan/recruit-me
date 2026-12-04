@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/icon";
+import { EmailText } from "@/components/email-text";
 import { Page } from "@/components/page";
 import { requireUser } from "@/lib/auth/current";
 import { isLang, translator, type Lang } from "@/lib/i18n";
@@ -65,7 +66,7 @@ async function Account({ lang }: { lang: Lang }) {
           <div className="item">
             <Icon name="mail" />
             <span className="grow" style={{ minWidth: 0 }}>
-              <b><bdi dir="ltr" className="addr">{inbox.accountEmail}</bdi></b>
+              <b><bdi dir="ltr" className="addr"><EmailText email={inbox.accountEmail} /></bdi></b>
               <span className="small muted">{inbox.provider === "mock" ? t("Test inbox", "بريد تجريبي") : inbox.provider === "google" ? "Gmail" : "Outlook"}</span>
             </span>
             <form action={disconnectInboxAction}>

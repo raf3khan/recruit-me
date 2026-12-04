@@ -154,6 +154,7 @@ export function JobActions(props: {
   /** Null when no mail sender is set up yet: the email option shows "coming soon". */
   email: EmailPanel | null;
   test: boolean;
+  companyKnown: boolean;
 }) {
   const { lang, addressForm, jobId, jobUrl, company, letter, fullName, sent, email, test, plan } = props;
   const t = translator(lang, addressForm);
@@ -306,7 +307,7 @@ export function JobActions(props: {
             <input type="hidden" name="lang" value={lang} />
             <input type="hidden" name="jobId" value={jobId} />
             <input type="hidden" name="method" value={method} />
-            <SheetHead title={t(`Send to ${company}`, `إرسال لـ ${company}`)} onClose={() => setSheet(null)} closeLabel={t("Close", "إغلاق")} />
+            <SheetHead title={props.companyKnown ? t(`Send to ${company}`, `إرسال لـ ${company}`) : t("Send your application", "أرسل طلبك", "أرسلي طلبك")} onClose={() => setSheet(null)} closeLabel={t("Close", "إغلاق")} />
             <p className="muted small">
               {t("Choose how to send. Nothing goes out until you confirm.", "اختر طريقة الإرسال. ما يطلع شي إلا لما تأكد.", "اختاري طريقة الإرسال. ما يطلع شي إلا لما تأكدين.")}
             </p>
@@ -398,6 +399,7 @@ export function JobActions(props: {
             addressForm={addressForm}
             jobId={jobId}
             company={company}
+            companyKnown={props.companyKnown}
             jobUrl={jobUrl}
             plan={plan}
             panel={email}

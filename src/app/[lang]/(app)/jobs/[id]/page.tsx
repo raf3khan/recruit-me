@@ -115,6 +115,7 @@ async function Review({ lang, params }: { lang: Lang; params: Promise<{ id: stri
         resume={<ResumePreview doc={p.resume} />}
         email={email}
         test={isTestMode()}
+        companyKnown={Boolean(job.company)}
       />
     </>
   );

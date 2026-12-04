@@ -81,12 +81,15 @@ export class FirecrawlContactFinder implements ContactFinder {
   }
 }
 
-/** Test mode only: a fixed careers page on the company's site. No network, no credits. */
+/**
+ * Test mode only: a fixed careers page on a made-up `.example` site for the company, never the
+ * real domain, so a test can't invent an address at a real company. No network, no credits.
+ */
 export class MockContactFinder implements ContactFinder {
   readonly name = "mock" as const;
-  async pages({ site }: FinderInput): Promise<{ pages: SourcePage[]; credits: number }> {
-    const host = hostOf(site);
-    if (!host) return { pages: [], credits: 0 };
+  async pages({ company }: FinderInput): Promise<{ pages: SourcePage[]; credits: number }> {
+    if (!company.trim()) return { pages: [], credits: 0 };
+    const host = hostOf(mockSiteFor(company))!;
     const url = `https://${host}/careers`;
     const text = [
       "# Careers",

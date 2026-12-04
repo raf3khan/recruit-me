@@ -310,7 +310,8 @@ details.card > summary::-webkit-details-marker { display: none; }
 .contacts { border: 0; padding: 0; margin: 0; display: grid; gap: .6rem; min-width: 0; }
 .contact { display: grid; gap: .1rem; min-width: 0; }
 .contact .src { min-height: 2.75rem; display: inline-flex; gap: .35rem; align-items: center; justify-self: start; font-size: .85rem; }
-.addr { overflow-wrap: anywhere; }
+.addr { overflow-wrap: break-word; word-break: normal; }
+.card > summary { min-height: 2.75rem; display: flex; align-items: center; }
 .mail-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .2rem .6rem; margin: 0; font-size: .85rem; }
 .mail-meta dt { color: var(--muted); }
 .mail-meta dd { margin: 0; min-width: 0; }

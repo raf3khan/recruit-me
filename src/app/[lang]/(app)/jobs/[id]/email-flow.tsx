@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/icon";
+import { EmailText } from "@/components/email-text";
 import { emailsCount, translator, type Lang } from "@/lib/i18n";
 import { OUTREACH_RULES } from "@/lib/plan-limits";
 import type { User } from "@/lib/db/schema";
@@ -33,8 +34,10 @@ const wordsIn = (body: string) => {
 function hostPath(url: string): string {
   try {
     const u = new URL(url);
-    const text = `${u.hostname.replace(/^www\./, "")}${u.pathname === "/" ? "" : u.pathname}`;
-    return text.length > 32 ? `${text.slice(0, 20)}…${text.slice(-10)}` : text;
+    // The host is never cut; only a long path is shortened.
+    const host = u.hostname.replace(/^www\./, "");
+    const path = u.pathname === "/" ? "" : u.pathname;
+    return path.length > 18 ? `${host}${path.slice(0, 8)}…${path.slice(-8)}` : `${host}${path}`;
   } catch {
     return url;
   }
@@ -179,6 +182,8 @@ export function EmailFlow(props: {
   addressForm: AddressForm;
   jobId: string;
   company: string;
+  /** False when the job names no company: copy then talks about the job post instead. */
+  companyKnown: boolean;
   jobUrl: string | null;
   plan: User["plan"];
   panel: EmailPanel;
@@ -188,7 +193,7 @@ export function EmailFlow(props: {
   onSent: (name: string) => void;
   onPaywall: () => void;
 }) {
-  const { lang, addressForm, jobId, company, jobUrl, plan, panel, test, onClose, onBackToMethods, onSent, onPaywall } = props;
+  const { lang, addressForm, jobId, company, companyKnown, jobUrl, plan, panel, test, onClose, onBackToMethods, onSent, onPaywall } = props;
   const t = translator(lang, addressForm);
   const draft = panel.draft?.status === "draft" ? panel.draft : null;
   const [step, setStep] = useState<Step>(draft ? "draft" : "finding");
@@ -216,6 +221,10 @@ export function EmailFlow(props: {
   useEffect(() => {
     headRef.current?.focus();
   }, [step]);
+  const go = (next: Step) => {
+    setError(null);
+    setStep(next);
+  };
 
   const lookup = () =>
     start(async () => {
@@ -311,9 +320,15 @@ export function EmailFlow(props: {
         ) : (
           <>
             <p role="status" style={{ margin: 0 }}>
-              {t("Looking for published emails on ", "ندوّر على إيميلات منشورة في صفحات ")}
-              <bdi>{company}</bdi>
-              {t("'s pages…", "…")}
+              {companyKnown ? (
+                <>
+                  {t("Looking for emails published by ", "ندوّر على إيميلات منشورة في صفحات ")}
+                  <bdi>{company}</bdi>
+                  {"…"}
+                </>
+              ) : (
+                t("Looking for emails published in the job post…", "ندوّر على إيميلات منشورة في إعلان الوظيفة…")
+              )}
             </p>
             <div style={{ display: "grid", gap: ".6rem" }} aria-hidden="true">
               {[0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: "4.5rem" }} />)}
@@ -337,11 +352,17 @@ export function EmailFlow(props: {
             <span className="mark" style={{ background: "var(--sky)" }}><Icon name="mail" /></span>
             <h3 style={{ margin: 0 }}>{t("No published email found", "ما لقينا إيميل منشور")}</h3>
             <p className="muted" style={{ margin: 0 }}>
-              <bdi>{company}</bdi>
-              {t(
-                " hasn't published a hiring email we can use. Applying on their site is a great option.",
-                " ما نشرت إيميل توظيف نقدر نستخدمه. التقديم من موقعهم خيار ممتاز.",
+              {companyKnown ? (
+                <>
+                  <bdi>{company}</bdi>
+                  {t(" hasn't published a hiring email we can use.", " ما نشرت إيميل توظيف نقدر نستخدمه.")}
+                </>
+              ) : (
+                t("The job post has no hiring email we can use.", "إعلان الوظيفة ما فيه إيميل توظيف نقدر نستخدمه.")
               )}
+              {jobUrl
+                ? t(" Applying on their site is a great option.", " التقديم من موقعهم خيار ممتاز.")
+                : t(" The Word files are ready for you to apply yourself.", " ملفات الوورد جاهزة تقدّم فيها بنفسك.", " ملفات الوورد جاهزة تقدّمين فيها بنفسك.")}
             </p>
             {found.lookupLimited && <p className="small muted" style={{ margin: 0 }}>{blockText(t, "day_lookup")}</p>}
           </div>
@@ -381,9 +402,9 @@ export function EmailFlow(props: {
                 <span style={{ flex: 1, minWidth: 0, display: "grid", gap: ".1rem" }}>
                   <b><bdi>{c.name ?? c.role ?? (c.kind === "role_inbox" ? t("Careers inbox", "إيميل التوظيف") : c.email.split("@")[0])}</bdi></b>
                   {c.name && c.role && <span className="small muted"><bdi>{c.role}</bdi></span>}
-                  <span className="small"><bdi dir="ltr" className="addr">{c.email}</bdi></span>
+                  <span className="small"><bdi dir="ltr" className="addr"><EmailText email={c.email} /></bdi></span>
                 </span>
-                {c.kind === "role_inbox" && <span className="tag">{t("Careers inbox", "إيميل التوظيف")}</span>}
+                {c.kind === "role_inbox" && (c.name || c.role) && <span className="tag">{t("Careers inbox", "إيميل التوظيف")}</span>}
               </label>
               {/^https?:\/\//.test(c.sourceUrl) ? (
                 <a className="btn-text src" href={c.sourceUrl} target="_blank" rel="noopener noreferrer">
@@ -412,7 +433,7 @@ export function EmailFlow(props: {
   if (step === "connect") {
     return (
       <>
-        <StepHead t={t} title={t("Connect your inbox", "وصّل بريدك", "وصّلي بريدك")} onBack={() => setStep("draft")} onClose={close} headRef={headRef} />
+        <StepHead t={t} title={t("Connect your inbox", "وصّل بريدك", "وصّلي بريدك")} onBack={() => go("draft")} onClose={close} headRef={headRef} />
         <p className="muted" style={{ margin: 0 }}>
           {t(
             "You send from your own address, so replies come straight to you. We only ask permission to send: we don't read your inbox or see your password.",
@@ -451,19 +472,23 @@ export function EmailFlow(props: {
   const flagged = (panel.draft?.warnings ?? []).filter((w) => w.code === "unsupported_number");
   return (
     <>
-      <StepHead t={t} title={t("Your email", "إيميلك")} onBack={() => (found ? setStep("pick") : find())} onClose={close} headRef={headRef} />
+      <StepHead t={t} title={t("Your email", "إيميلك")} onBack={() => {
+          setError(null);
+          if (found) go("pick");
+          else find();
+        }} onClose={close} headRef={headRef} />
       {test && <div className="dev">{t("Test mode: emails go to a test outbox and aren't really sent.", "وضع الاختبار: الإيميل يروح لصندوق تجريبي وما ينرسل فعلياً.")}</div>}
       {panel.draft ? (
         <dl className="mail-meta">
           <dt>{t("To", "إلى")}</dt>
           <dd>
             {panel.draft.toName && <><bdi>{panel.draft.toName}</bdi> · </>}
-            <bdi dir="ltr" className="addr">{panel.draft.to}</bdi>
+            <bdi dir="ltr" className="addr"><EmailText email={panel.draft.to} /></bdi>
           </dd>
           <dt>{t("From", "من")}</dt>
           <dd>
             {panel.connection ? (
-              <bdi dir="ltr" className="addr">{panel.connection.accountEmail}</bdi>
+              <bdi dir="ltr" className="addr"><EmailText email={panel.connection.accountEmail} /></bdi>
             ) : (
               t("Your inbox, connect it before sending", "بريدك، توصّله قبل الإرسال", "بريدك، توصّلينه قبل الإرسال")
             )}
@@ -544,7 +569,7 @@ export function SentEmail({ lang, addressForm, panel, test }: { lang: Lang; addr
       </summary>
       <dl className="mail-meta" style={{ marginTop: ".6rem" }}>
         <dt>{t("To", "إلى")}</dt>
-        <dd><bdi dir="ltr" className="addr">{d.to}</bdi></dd>
+        <dd><bdi dir="ltr" className="addr"><EmailText email={d.to} /></bdi></dd>
         <dt>{t("Sent", "انرسل")}</dt>
         <dd>{date}</dd>
       </dl>

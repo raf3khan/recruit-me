@@ -123,12 +123,16 @@ export async function findContacts(
   if (!employer.outreach) return { state: "off", contacts: [], lookupLimited: false };
 
   const company = job.company ?? "";
-  const site = employer.site ?? (finder?.name === "mock" && company && isTestMode() ? mockSiteFor(company) : null);
-  const domain = hostOf(site) ?? hostOf(job.url) ?? (company.toLowerCase() || "unknown");
+  // The mock finder reads a made-up .example site, never the real one (test mode only).
+  const mock = finder?.name === "mock";
+  const site = mock ? (company && isTestMode() ? mockSiteFor(company) : null) : employer.site;
+  // One key per company for the cache and the contact list.
+  // Without a known site, key on the company name: job-board hosts are shared by many employers.
+  const domain = hostOf(employer.site) ?? `company:${company.trim().toLowerCase() || job.id}`;
 
   // 1. The job post (free). Its addresses are the employer's own words.
   const postPage: SourcePage = { url: job.url ?? "job-post", text: job.description, kind: "job_post" };
-  const postFound = extractContacts([postPage], { companyDomain: hostOf(site), suppressed: new Set() });
+  const postFound = extractContacts([postPage], { companyDomain: hostOf(employer.site), suppressed: new Set() });
   await saveContacts(db, postFound, company, domain, now);
 
   // 2. The company site (paid), unless the post already names a person.
@@ -195,7 +199,7 @@ export async function draftOutreach(db: Db, user: User, jobId: string, contactId
   if ((await suppressedSet(db, [contact.emailHash])).size > 0) throw new OutreachRefused("suppressed");
 
   const { subject, body } = await writeOutreachEmail(llm, user.profile, pack.pack.analysis, { title: job.title, company: job.company, location: job.location, description: job.description, url: job.url }, contact);
-  const warnings = checkOutreach(user.profile, body);
+  const warnings = checkOutreach(user.profile, body, `${job.title} ${job.company ?? ""}`);
   const values = { contactId: contact.id, recipientEmail: contact.email, recipientHash: contact.emailHash, subject, body, warnings, status: "draft" as const };
   if (existing) {
     const [row] = await db.update(outreachEmails).set(values).where(eq(outreachEmails.id, existing.id)).returning();
@@ -213,7 +217,8 @@ export async function saveOutreachDraft(db: Db, user: User, jobId: string, subje
   const text = body.replace(/\r\n/g, "\n").trim().slice(0, 4000);
   const subj = cleanSubject(subject);
   if (!text || !subj) throw new OutreachRefused("empty");
-  const warnings: Warning[] = user.profile ? checkOutreach(user.profile, text) : [];
+  const { job } = await getJob(db, user, jobId);
+  const warnings: Warning[] = user.profile ? checkOutreach(user.profile, text, `${job.title} ${job.company ?? ""}`) : [];
   const [saved] = await db.update(outreachEmails).set({ subject: subj, body: text, warnings }).where(eq(outreachEmails.id, row.id)).returning();
   return saved;
 }
