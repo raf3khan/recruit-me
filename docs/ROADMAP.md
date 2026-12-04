@@ -2,7 +2,7 @@
 
 The plan Rafay agreed in Nov 2026, where each step stands, and what to build next. Background and decisions: [PROJECT_HISTORY.md](PROJECT_HISTORY.md).
 
-Last updated: 3 Dec 2026.
+Last updated: 4 Dec 2026.
 
 ## The original plan
 
@@ -15,9 +15,9 @@ Last updated: 3 Dec 2026.
 
 Step 3 was first imagined as an AI that applies automatically. Research ruled that out (portal terms, recruitment licensing), so it became: find matching jobs nightly, prepare packs, queue them each morning. On 3 Dec Rafay changed it again: the nightly run only fetches free public boards, and the model and Firecrawl run only when the candidate chooses a job. The flow is board → sign in → add details → Harvard CV and letter → send on the job's site, or find a published contact with Firecrawl and email them with a tap.
 
-## Next steps (in order, updated 3 Dec 2026)
+## Next steps (in order, updated 4 Dec 2026)
 
-1. **Round 2: contact finder and email for Max.** When the candidate chooses a board job, run Firecrawl on the company site and the job post to find a published contact (hiring manager, team lead or talent acquisition; careers@ fallback); draft an 80–120 word English email grounded in the profile; send from the candidate's Gmail (`gmail.send`) or Outlook (`Mail.Send`) with a tap; follow-up reminder after 5 working days; candidate marks replies. Enforce the caps, suppression list, opt-out page and 90-day deletion from the spec. Monthly email limits are already in `src/lib/plan-limits.ts`. No nightly suggestions.
+1. **Round 2b: real sending.** Round 2a (4 Dec) built the contact finder, draft, caps, suppression, opt-out and a mock sender. 2b connects Gmail (`gmail.send`) and Outlook (`Mail.Send`) with OAuth, stores tokens sealed with `MAIL_TOKEN_KEY`, and sends for real. Rafay sets up the Google and Microsoft apps and the keys (`FIRECRAWL_API_KEY`, `MAIL_TOKEN_KEY`, `APP_URL`). The lawyer reviews the opt-out footer.
 2. **Real tailoring test.** Put `ANTHROPIC_API_KEY` in `.env.local`, run real tailoring on 3–5 real CVs and board jobs (Haiku for Free, Sonnet for Max), check the fact guards, the Harvard layout and the Arabic tips, and tune the prompts in `src/lib/tailoring/prompts.ts`.
 3. **Feed coverage.** More GCC employers (Saudi giants on SuccessFactors/Taleo need another route; Qatar, Kuwait, Bahrain, Oman are thin), and optionally a "jobs like your preferences" sort on the board. Still free sources only.
 4. **Phone smoke test in CI.** Run `npm run smoke` (iPhone 13, Arabic and English, now including the board) on every PR in GitHub Actions.

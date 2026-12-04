@@ -2,7 +2,7 @@
 
 The story of Wadhifa (وظيفة) so far: what we are building, every decision Rafay has made and when, and where the code stands. Read this before starting work so you don't re-ask settled questions. The plan and next steps are in [ROADMAP.md](ROADMAP.md). The fixed rules are in [CLAUDE.md](../CLAUDE.md).
 
-Last updated: 3 Dec 2026.
+Last updated: 4 Dec 2026.
 
 ## The goal
 
@@ -87,6 +87,15 @@ The original ask (Nov 19) was a fully automated job board where a scheduled AI a
 - **Round split:** round 1 (this PR) is the public board, the apply flow and the Harvard CV. Round 2 is the Firecrawl contact finder and the email draft and send from Gmail or Outlook.
 - **Harvard CV:** A4, Times New Roman 11pt, one column, no tables or text boxes; sections Education, Experience, Projects, Leadership & Activities, Skills & Interests; no headline or summary. The page font rule (IBM Plex only) covers the app, not the downloaded CV.
 
+### 4 Dec 2026: email someone who can hire (round 2a of 2)
+
+- **Two PRs (Rafay, 4 Dec):** 2a builds the contact finder, the email draft, the caps, the suppression list, the opt-out page, a mock sender and an encrypted inbox-connection table. 2b adds real sending from Gmail (`gmail.send`) and Outlook (`Mail.Send`).
+- **Free keeps 3 emails a month (Rafay, 4 Dec);** email is no longer Max-only. Max stays at 60.
+- **Firecrawl budget (Rafay, 4 Dec):** at most 4 credits per lookup (1 map + 3 scrapes), each company's lookup is reused for 30 days, and each candidate gets 10 lookups a day. The job post is read first for free; the paid lookup runs only if the post names no person.
+- **No outreach to EU/UK employers (Rafay, 4 Dec):** Deliveroo, Delivery Hero and Roland Berger are marked `outreach: false`, and EU/UK addresses are dropped.
+- Contacts are keyed by the employer's website (set per board in `src/lib/feed/boards.ts`), or by company name when there is none. In test mode the mock finder only offers made-up `<company>.example` addresses.
+- The opt-out footer wording is a placeholder for the lawyer.
+
 ## AI model
 
 - HUMAIN/ALLaM has no live developer API (checked Nov 2026). ALLaM on Amazon Bedrock and Microsoft Foundry is announced, not live; AWS Saudi region due Dec 2026. Recheck then.
@@ -110,7 +119,8 @@ The original ask (Nov 19) was a fully automated job board where a scheduled AI a
 - Onboarding: form of address, CV (paste text or sample CV), check, job preferences.
 - Public job board at `/board` (before sign-in, `noindex`): GCC jobs from 37 employers' public ATS boards, fetched nightly by a Vercel cron (`/api/cron/feed`, needs `CRON_SECRET`), graduate-friendly jobs listed first, country, city and graduate filters, and a link to the original. Apply keeps the job through sign-in and onboarding, then copies it into the candidate's jobs.
 - Jobs: add a job from the board or by pasting, sample jobs, prepare a pack (Harvard-format tailored resume + editable cover letter + tips), Word download (A4, Times New Roman), send sheet (job site opens the employer's page, then asks "did you submit it?"; Word; email "coming soon"), mark as sent.
-- Applications with status and a 5-day follow-up reminder.
+- Email someone who can hire (round 2a): after preparing a pack, find a published contact (job post first, then a Firecrawl lookup of the company site), draft an 80–120 word English email from the profile, edit it, and send with a tap. Caps: monthly plan limit, 10 a day, 3 candidates per recipient per 30 days, suppression list, opt-out page at `/opt-out/<token>`, contacts deleted after 90 days unused. Sending is a test-mode mock until round 2b.
+- Applications with status and a follow-up reminder (5 working days for email, 5 days otherwise), and "They replied" for emails.
 - Plans: Free and Max with server-enforced monthly pack limits (Riyadh month); Paddle checkout behind `BillingProvider`, mock billing without keys.
 - Account: data export (JSON) and delete (PDPL).
 - Draft Terms, Privacy and Refund pages.
@@ -119,7 +129,7 @@ The original ask (Nov 19) was a fully automated job board where a scheduled AI a
 ## Not built yet
 
 - Daily matches against the candidate's preferences (the board is there; no personal matching or alerts yet). Nightly pack preparation is dropped (3 Dec decision).
-- Email outreach for Max, now round 2 of the board work: Firecrawl contact finding when the candidate chooses a job, draft, send from Gmail/Outlook, follow-up reminder. The paywall mentions it, but it shows "coming soon".
+- Real email sending (round 2b): Gmail and Outlook OAuth, token storage with `MAIL_TOKEN_KEY`. Until then the email option shows only where a sender exists (test mode).
 - Real SMS provider, CV upload (PDF/Word), Paddle live keys, assistant chat (placeholder), a landing page (`/` now opens the public board), legal operator names.
 - Smoke test in CI.
 

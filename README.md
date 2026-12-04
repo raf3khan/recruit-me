@@ -9,7 +9,7 @@ The app is **وظيفة (Wadhifa)**: Arabic by default (RTL, at `/ar`) with an E
 - an assistant home, a jobs list, and per-job review: tailored resume in the Harvard layout (one column, ATS-friendly A4 Word file), editable cover letter, then send (job site, email on Max (coming), or Word files). Every send is the candidate's tap.
 - applications with status and a 5-day follow-up reminder, profile editing, plans with a free limit of 5 packs a month (enforced on the server, Riyadh month), and account settings with data export and delete (PDPL)
 
-Paid services (the model, and later Firecrawl) run only when the candidate chooses to prepare a specific job. The nightly run only fetches free public boards. Email outreach comes later.
+Paid services (the model and Firecrawl) run only when the candidate chooses a specific job. The nightly run only fetches free public boards and deletes old contacts. After preparing a job, the candidate can email a published contact (round 2a: finder, draft, caps and opt-out; sending is a test-mode mock until Gmail and Outlook arrive in round 2b).
 
 ## Run it
 
@@ -91,7 +91,7 @@ Every intervention is shown to the candidate as a warning.
 
 ## Not in this step
 
-The Firecrawl contact finder and email send (next round), daily matches against preferences, real SMS and live payments, PDF/Word CV upload (paste text for now), the chat with the assistant, email outreach, and Arabic-language documents.
+Real Gmail and Outlook sending (round 2b), daily matches against preferences, real SMS and live payments, PDF/Word CV upload (paste text for now), the chat with the assistant, and Arabic-language documents.
 
 ## Billing (Paddle)
 
@@ -103,6 +103,7 @@ Paddle is the merchant of record: it sells Plus to the user and charges and pays
 - `POST /api/billing/webhook` verifies `Paddle-Signature`, stores the subscription (`subscriptions` table) and sets
   `users.plan` to `plus` (active, trialing, past_due) or `free`. Late or repeated events are skipped.
 - "Manage subscription" opens Paddle's customer portal. Deleting an account cancels the subscription first.
+- Without `FIRECRAWL_API_KEY`, test mode uses a mock contact finder that only returns made-up `<company>.example` addresses, and a mock sender that writes to a test outbox. `MAIL_TOKEN_KEY` (32 bytes, base64) seals inbox tokens; `APP_URL` builds opt-out links.
 - Without `PADDLE_API_KEY`, development uses mock billing: checkout switches you to Plus at once.
 
 Paddle dashboard: create the product and prices, an API key and a client-side token; set the default payment link to
