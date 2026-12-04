@@ -92,7 +92,7 @@ p { margin: 0; }
 .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .75rem; padding: .8rem max(16px, env(safe-area-inset-right, 0px)) .8rem max(16px, env(safe-area-inset-left, 0px)); padding-top: calc(.8rem + env(safe-area-inset-top, 0px)); background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
 .top h1 { font-size: 1.15rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top .logo { padding: 0; font-size: 1.05rem; }
-@media (min-width: 960px) { .top .logo { display: none; } }
+@media (min-width: 960px) { .top .logo { display: none; } .public .top .logo { display: inline-grid; } }
 .icon-btn { width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; flex: none; }
 .lang-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: .3rem .8rem; font-size: .82rem; font-weight: 600; flex: none; }
 .content { width: 100%; max-width: 52rem; margin: 0 auto; padding: 1.25rem max(16px, env(safe-area-inset-right, 0px)) 6.5rem max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 1.1rem; }
@@ -169,11 +169,11 @@ textarea.input { min-height: 7rem; resize: vertical; line-height: 1.55; }
 .advice { background: var(--peach); border-radius: var(--r-md); padding: .85rem 1rem; font-size: .92rem; }
 .warnbox { background: var(--amber-soft); border-radius: var(--r-md); padding: .85rem 1rem; font-size: .88rem; }
 .warnbox b { color: var(--amber); }
-.doc { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); padding: 1.1rem; font-size: .82rem; line-height: 1.5; text-align: left; }
+.doc { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); padding: 1.1rem; font-size: .82rem; line-height: 1.5; text-align: start; }
 .doc h4 { text-align: center; font-size: 1.1rem; }
 .doc .c { text-align: center; color: var(--muted); font-size: .74rem; }
 .doc h5 { font-size: .66rem; letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid var(--line); margin: .75rem 0 .25rem; padding-bottom: .1rem; }
-.doc ul { margin: .1rem 0 0; padding-left: 1rem; }
+.doc ul { margin: .1rem 0 0; padding-inline-start: 1rem; }
 .seg { display: inline-flex; gap: .25rem; background: var(--bg); padding: .25rem; border-radius: 999px; }
 .seg button { border: 0; background: transparent; color: var(--muted); border-radius: 999px; padding: .3rem 1rem; font-size: .85rem; }
 .seg button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-1); }
@@ -233,8 +233,10 @@ textarea.input { min-height: 7rem; resize: vertical; line-height: 1.55; }
 .fact:first-child { border-top: 0; }
 .fact .ok-ic { color: var(--brand); }
 
-.toast { position: fixed; bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--cta-bg); color: var(--cta-ink); padding: .65rem 1.1rem; border-radius: 14px; font-size: .9rem; max-width: calc(100% - 32px); text-align: center; z-index: 40; box-shadow: var(--shadow-2); }
-@media (min-width: 960px) { .toast { bottom: 1.5rem; } }
+.toast { position: fixed; bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); inset-inline: 16px; margin-inline: auto; width: fit-content; background: var(--cta-bg); color: var(--cta-ink); padding: .65rem 1.1rem; border-radius: 14px; font-size: .9rem; max-width: calc(100% - 32px); text-align: center; z-index: 40; box-shadow: var(--shadow-2); }
+/* Above a sticky action bar when there is one. */
+body:has(.sticky-actions) .toast { bottom: calc(9.2rem + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 960px) { .toast { bottom: 1.5rem; } body:has(.sticky-actions) .toast { bottom: 4.5rem; } }
 .top .screens-btn { position: static; box-shadow: none; padding: .3rem .7rem; display: inline-flex; align-items: center; gap: .3rem; }
 .screens-btn { display: inline-flex; align-items: center; gap: .35rem; position: fixed; z-index: 35; bottom: calc(5.4rem + env(safe-area-inset-bottom, 0px)); inset-inline-end: max(12px, env(safe-area-inset-right, 0px)); background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 999px; padding: .45rem .9rem; font-size: .8rem; font-weight: 600; box-shadow: var(--shadow-2); }
 @media (min-width: 960px) { .screens-btn { bottom: 1.2rem; } }
@@ -273,3 +275,27 @@ details.card > summary { cursor: pointer; font-weight: 600; list-style: none; }
 details.card > summary::-webkit-details-marker { display: none; }
 
 .test-banner { margin: 0; padding: .4rem 1rem; text-align: center; font-size: .8rem; background: var(--amber-soft); color: var(--amber); }
+
+/* Public job board: the .main background without the app shell; the sticky bar sits at the bottom (no tab bar). */
+.public { min-height: 100vh; }
+.public .sticky-actions { bottom: calc(.75rem + env(safe-area-inset-bottom, 0px)); }
+.public .content { padding-bottom: 6rem; }
+
+/* Board filters are links; the selected one matches .chip[aria-pressed]. 44px tap height. */
+.chip[aria-current="true"] { background: var(--brand-soft); color: var(--brand); border-color: transparent; font-weight: 600; }
+.filters { display: grid; gap: .7rem; }
+.filters fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: .35rem; min-width: 0; }
+.filters .chip { min-height: 2.75rem; padding-inline: 1rem; text-decoration: none; color: inherit; }
+.filters .chip[aria-current="true"] { color: var(--brand); }
+
+/* Apply-intent banner: the mint .reminder, a bit slimmer. */
+.reminder.intent { padding: .6rem .8rem; gap: .6rem; }
+.reminder.intent p { margin: 0; }
+
+/* CV preview: a line with a value at the end edge, standing in for the .docx right tab stop. */
+.doc .row { display: flex; justify-content: space-between; gap: .75rem; }
+.doc .row > :last-child { flex: none; white-space: nowrap; text-align: end; }
+.doc p { margin: 0; }
+
+/* Header text links on public pages reach 44px. */
+.top .btn-text { min-height: 2.75rem; display: inline-flex; align-items: center; text-decoration: none; }

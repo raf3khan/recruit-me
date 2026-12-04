@@ -50,7 +50,7 @@ How to tailor:
 - Choose and order items by relevance to the job. Refer to profile items only by their ids. Leave out items that add nothing for this job, but keep every degree.
 - Rewrite bullets to lead with a strong past-tense action verb (present tense for current roles), show what the candidate did and why it mattered, and use the job's keywords where the profile supports them.
 - At most 4 bullets per experience or project, at most 3 highlights per degree, about 15 words per bullet.
-- Write the headline and a 2-3 sentence summary in a confident, plain, third-person-implied style (no "I", no clichés such as "hard-working team player").
+- The resume is Harvard format: no headline and no summary. Bullets are plain and confident, with no "I" and no clichés such as "hard-working team player".
 - "skills": only skills that appear in the profile (including tools named in projects or experience), most relevant first, at most 15.
 - "coverage": for each must-have requirement the profile supports, cite the ids that show it. "gaps": must-haves the profile does not show.
 - "adviceAr": 2-4 short, practical tips in Saudi dialect Arabic (عامية سعودية بيضاء) for this application, for example what to prepare for the interview or which gap to address. Be warm and direct. Address the candidate exactly as <address_form> says.`;
@@ -111,7 +111,7 @@ ${JSON.stringify(profile, null, 2)}
 </candidate_profile>
 
 <tailored_resume>
-${JSON.stringify({ headline: tailored.headline, summary: tailored.summary, experience: tailored.experience, projects: tailored.projects, coverage: tailored.coverage }, null, 2)}
+${JSON.stringify({ experience: tailored.experience, projects: tailored.projects, coverage: tailored.coverage }, null, 2)}
 </tailored_resume>
 
 <job_analysis>

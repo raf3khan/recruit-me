@@ -4,11 +4,12 @@ An application assistant for GCC job seekers, starting with fresh graduates. The
 
 The app is **وظيفة (Wadhifa)**: Arabic by default (RTL, at `/ar`) with an English version (LTR, at `/en`). It covers:
 
+- a public job board (`/ar/board`, no sign-in, `noindex`) of GCC jobs fetched nightly from employers' public Greenhouse, Lever, Ashby, Workable and SmartRecruiters boards. "Apply" asks the visitor to sign in and add their details, then opens the job in their own list
 - phone sign-in with a one-time code, then onboarding (form of address أنتَ/أنتِ, CV, check, job preferences)
-- an assistant home, a jobs list, and per-job review: tailored resume, editable cover letter, then send (job site, email on Plus, or Word files). Every send is the candidate's tap.
+- an assistant home, a jobs list, and per-job review: tailored resume in the Harvard layout (one column, ATS-friendly A4 Word file), editable cover letter, then send (job site, email on Max (coming), or Word files). Every send is the candidate's tap.
 - applications with status and a 5-day follow-up reminder, profile editing, plans with a free limit of 5 packs a month (enforced on the server, Riyadh month), and account settings with data export and delete (PDPL)
 
-The job feed, scheduled preparation, payments and outreach come later.
+Paid services (the model, and later Firecrawl) run only when the candidate chooses to prepare a specific job. The nightly run only fetches free public boards. Email outreach comes later.
 
 ## Run it
 
@@ -19,6 +20,8 @@ npm run dev                  # http://localhost:3000
 ```
 
 Without an API key the app runs in **demo mode** with a mock model. Without `DATABASE_URL` it uses an embedded Postgres in `.data/pglite`, and sign-in codes are shown on the page and printed to the server log. In development there are buttons to load a sample CV and sample jobs, and to switch plans. None of these work in production, which needs `DATABASE_URL`, an SMS provider and (later) payments.
+
+The board is empty on a new database. Fill it with `npm run feed:fetch` (with the dev server running; it fetches the real public boards in `src/lib/feed/boards.ts`) or with the sample jobs button on the empty board. In production a Vercel cron calls `/api/cron/feed` every night at 02:00 Riyadh time; set `CRON_SECRET` in Vercel so only the cron can call it.
 
 Database migrations live in `drizzle/` and run when the app opens the database. After changing `src/lib/db/schema.ts`, run `npm run db:generate`.
 
@@ -65,20 +68,22 @@ Every intervention is shown to the candidate as a warning.
 | `src/lib/tailoring/prompts.ts` | Prompts for each step |
 | `src/lib/tailoring/pipeline.ts` | The steps and `buildApplicationPack()` |
 | `src/lib/tailoring/assemble.ts` | Fact guards and the final resume document |
-| `src/lib/render/docx.ts` | ATS-friendly Word export and plain text |
+| `src/lib/render/harvard.ts` | The Harvard resume layout, shared by the preview, Word file and plain text |
+| `src/lib/render/docx.ts` | ATS-friendly Word export (A4, Times New Roman, no tables) and plain text |
+| `src/lib/feed/` | Job feed: one adapter per ATS, the employer list (`boards.ts`), GCC and graduate filters, the nightly run and board queries |
 | `src/lib/db/` | Drizzle schema and connection (Postgres, or PGlite in dev and tests) |
 | `src/lib/auth/` | Phone numbers, one-time codes, sessions, SMS sender |
 | `src/lib/app/service.ts` | Everything the app does with data, always scoped to one user |
 | `src/lib/i18n.ts` | `t(en, ar, arFeminine)` and Arabic plurals |
 | `src/app/[lang]/` | Pages, and `actions.ts` with every server action |
-| `src/app/api/` | Word downloads and the data export |
+| `src/app/api/` | Word downloads, the data export, and the feed cron (`cron/feed`) |
 | `src/proxy.ts` | Sends `/` to `/ar` or `/en` |
 
 ## Stack and why
 
 - **Next.js + TypeScript, one app.** UI and API in one codebase and one deploy, which suits a solo founder. Strong RTL and Arabic font support.
 - **Claude behind a provider interface.** Every call is "prompt in, schema-validated object out", so adding a Saudi-hosted model (for example ALLaM on a KSA cloud region) means writing one class and one `case` in `getProvider()`. Claude calls use structured outputs, plus server-side refusal fallbacks on models that support them.
-- **Model per tier.** Free users get Claude Haiku 5.5 (well under one US cent per resume and cover letter); paid users get Claude Sonnet 5.5. The tier is decided on the server (`src/lib/tier.ts`), never by the browser. Plus users get the paid model.
+- **Model per tier.** Free users get Claude Haiku 5.5 (well under one US cent per resume and cover letter); paid users get Claude Sonnet 5.5. The tier is decided on the server (`src/lib/tier.ts`), never by the browser. Max users (stored plan id `plus`) get the paid model.
 - **Zod** for one set of schemas shared by the API, the model and the UI.
 - **docx** to generate Word files: recruiters and portals in the GCC expect .docx, and it keeps text ATS-readable.
 - **Vitest** for fast tests with no network.
@@ -86,7 +91,7 @@ Every intervention is shown to the candidate as a warning.
 
 ## Not in this step
 
-The job feed, the overnight queue, real SMS and payments, PDF/Word CV upload (paste text for now), the chat with the assistant, email outreach, and Arabic-language documents.
+The Firecrawl contact finder and email send (next round), daily matches against preferences, real SMS and live payments, PDF/Word CV upload (paste text for now), the chat with the assistant, email outreach, and Arabic-language documents.
 
 ## Billing (Paddle)
 

@@ -18,7 +18,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 const BASE = (process.env.BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const OUT = "test-results/smoke";
 const LANGS = (process.env.SMOKE_LANGS ?? "ar,en").split(",");
-const PUBLIC = ["", "/signup", "/terms", "/privacy", "/refunds"];
+const PUBLIC = ["", "/board", "/board?country=SA&grad=1", "/signup", "/terms", "/privacy", "/refunds"];
 const APP = ["/home", "/jobs", "/applications", "/profile", "/plans", "/account"];
 // Text arrows that point backwards for the language (‹ › always: they bidi-mirror).
 // Direction in the UI must come from SVG icons (.ico-dir); prose breadcrumbs may use ← in Arabic, → in English.
@@ -38,7 +38,10 @@ for (const lang of LANGS) {
   page.on("pageerror", (e) => problems.push(`page error: ${e.message.slice(0, 200)}`));
   page.on("response", (r) => r.status() >= 500 && problems.push(`HTTP ${r.status()} ${r.url()}`));
 
+  await fillBoard(page, lang);
   for (const path of PUBLIC) await check(page, lang, path, problems);
+  const detail = await firstBoardJob(page, lang);
+  if (detail) await check(page, lang, detail, problems);
   await signIn(page, lang, problems);
   await onboard(page, lang);
   for (const path of APP) await check(page, lang, path, problems);
@@ -89,7 +92,7 @@ async function check(page, lang, path, problems) {
   if (odd.length) found.push(`other typefaces in use: ${odd.join(", ")}`);
   const glyph = facts.text.match(BAD_GLYPHS[lang]);
   if (glyph) found.push(`text arrow glyph "${glyph[0]}" (use an SVG direction icon)`);
-  const name = `${lang}${path.replaceAll("/", "_") || "_index"}`;
+  const name = `${lang}${path.replace(/\?.*$/, (q) => q.replace(/[?&=]/g, "_")).replaceAll("/", "_") || "_index"}`.replace(/_[0-9a-f-]{36}/, "_detail");
   await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
   results.push({ url, landed: page.url(), problems: found });
 }
@@ -127,4 +130,20 @@ async function onboard(page, lang) {
   await step(() => page.click("form.dev button:visible"));
   // The server action redirects back to the list; wait for the job cards before moving on.
   await page.waitForFunction(() => !document.querySelector("form.dev"), null, { timeout: 15_000 }).catch(() => {});
+}
+
+/** The board is empty on a fresh database: load the sample jobs (development and TEST_MODE only). */
+async function fillBoard(page, lang) {
+  await page.goto(`${BASE}/${lang}/board`, { waitUntil: "networkidle" });
+  const button = page.locator("form.dev button:visible");
+  if (!(await button.count())) return;
+  await Promise.all([page.waitForLoadState("networkidle"), button.click()]);
+  await page.waitForSelector("#job-1", { timeout: 15_000 }).catch(() => {});
+}
+
+/** Path of the first job on the board, for the detail page check. */
+async function firstBoardJob(page, lang) {
+  await page.goto(`${BASE}/${lang}/board`, { waitUntil: "networkidle" });
+  const href = await page.locator("#job-1").getAttribute("href").catch(() => null);
+  return href ? href.replace(`/${lang}`, "").replace(/\?.*$/, "") : null;
 }

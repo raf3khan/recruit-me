@@ -1,10 +1,24 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { applications, consents, jobs, packs, users, type Application, type Job, type Pack, type Preferences, type User, subscriptions } from "@/lib/db/schema";
+import {
+  applications,
+  consents,
+  feedJobs,
+  jobs,
+  packs,
+  users,
+  type Application,
+  type Job,
+  type Pack,
+  type Preferences,
+  type User,
+  subscriptions,
+} from "@/lib/db/schema";
 import type { LlmProvider } from "@/lib/llm";
 import { buildApplicationPack } from "@/lib/tailoring/pipeline";
 import type { AddressForm, CandidateProfile, CoverLetter, JobPosting } from "@/lib/tailoring/schemas";
 import { fitLevel } from "./fit";
+import { feedLocation } from "./options";
 import { usageFor } from "./usage";
 
 /**
@@ -72,6 +86,39 @@ export async function addJob(db: Db, user: User, posting: JobPosting, source: Jo
     })
     .returning();
   return job;
+}
+
+/**
+ * The candidate's own copy of a public feed job, made when they press Apply.
+ * Pressing Apply again returns the same row (and brings it back if skipped).
+ * A copy, not a live link: a job that closes later doesn't change their pack.
+ */
+export async function addFeedJob(db: Db, user: User, feedJobId: string): Promise<Job> {
+  const [feed] = await db.select().from(feedJobs).where(eq(feedJobs.id, feedJobId));
+  if (!feed) throw new NotFound();
+  const [existing] = await db.select().from(jobs).where(and(eq(jobs.userId, user.id), eq(jobs.feedJobId, feed.id)));
+  if (existing) {
+    if (existing.skipped) await db.update(jobs).set({ skipped: false }).where(eq(jobs.id, existing.id));
+    return { ...existing, skipped: false };
+  }
+  const [job] = await db
+    .insert(jobs)
+    .values({
+      userId: user.id,
+      feedJobId: feed.id,
+      title: feed.title,
+      company: feed.company,
+      location: feedLocation(feed),
+      description: feed.description,
+      url: feed.applyUrl,
+      source: "feed",
+      fit: fitLevel(user.profile, feed.description),
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (job) return job;
+  const [again] = await db.select().from(jobs).where(and(eq(jobs.userId, user.id), eq(jobs.feedJobId, feed.id)));
+  return again;
 }
 
 export interface JobRow {

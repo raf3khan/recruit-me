@@ -138,8 +138,6 @@ const RewrittenItemSchema = z.object({
 });
 
 export const TailoredResumeSchema = z.object({
-  headline: z.string().describe('One line under the name, e.g. "Information Systems Graduate | Data Analysis"'),
-  summary: z.string().describe("2-3 sentences, no first person"),
   education: z.array(RewrittenItemSchema).describe("Ordered; bullets are the highlights to show"),
   experience: z.array(RewrittenItemSchema).describe("Ordered most relevant first"),
   projects: z.array(RewrittenItemSchema).describe("Ordered most relevant first"),

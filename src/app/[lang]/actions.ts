@@ -15,6 +15,10 @@ import { CITIES, ROLES, SECTORS } from "@/lib/app/options";
 import { SAMPLE_JOBS } from "@/lib/app/sample-jobs";
 import { applySubscriptionEvent, getBillingProvider, latestSubscription, MockBillingProvider, plansFor } from "@/lib/billing";
 import { getDb } from "@/lib/db";
+import { APPLY_COOKIE, APPLY_COOKIE_MAX_AGE, intentJobId } from "@/lib/feed/intent";
+import { insertSampleFeed } from "@/lib/feed/sample";
+import { getFeedJob } from "@/lib/feed/store";
+import { userForToken } from "@/lib/auth/session";
 import type { Application, Preferences, User } from "@/lib/db/schema";
 import { isLang, translator, type Lang } from "@/lib/i18n";
 import { getProvider, LlmError } from "@/lib/llm";
@@ -94,7 +98,74 @@ export async function verifyCodeAction(_prev: FormState, form: FormData): Promis
     path: "/",
     expires: session.expiresAt,
   });
-  redirect(`/${lang}/onboard`);
+  // A returning user goes straight on; a new one finishes onboarding first.
+  const user = await userForToken(db, session.token);
+  if (!user?.onboardedAt) redirect(`/${lang}/onboard`);
+  const jobId = await takeIntent(user);
+  redirect(jobId ? `/${lang}/jobs/${jobId}` : `/${lang}/home`);
+}
+
+/**
+ * If the visitor pressed Apply on a feed job before signing in, copies that job
+ * into their jobs and clears the intent. Returns the job id, or null.
+ */
+async function takeIntent(user: User): Promise<string | null> {
+  const feedJobId = await intentJobId();
+  if (!feedJobId) return null;
+  const jar = await cookies();
+  try {
+    const db = await getDb();
+    const feed = await getFeedJob(db, feedJobId);
+    const jobId = feed && !feed.closedAt ? (await service.addFeedJob(db, user, feed.id)).id : null;
+    jar.delete(APPLY_COOKIE);
+    return jobId;
+  } catch (error) {
+    // The user is already signed in: send them on to Home rather than an error page.
+    // The cookie stays, so the board can still offer the job.
+    console.error("[board] could not add the job after sign-in:", error);
+    return null;
+  }
+}
+
+// --- public job board ----------------------------------------------------------
+
+/**
+ * Apply on a public board job. A POST, never a link, so prefetching can't add
+ * jobs. Signed in and onboarded: the job goes into their jobs and opens there.
+ * Otherwise only the job id is remembered (a cookie) through sign-in and onboarding.
+ * Nothing paid happens here: preparing the CV is a separate tap on the job page.
+ */
+export async function applyFeedJobAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const lang = langOf(form);
+  const t = translator(lang);
+  const feedJobId = String(form.get("feedJobId") ?? "");
+  const db = await getDb();
+  const feed = await getFeedJob(db, feedJobId);
+  if (!feed) redirect(`/${lang}/board`);
+  if (feed.closedAt) redirect(`/${lang}/board/${feed.id}`);
+
+  const user = await currentUser();
+  if (user?.onboardedAt) {
+    let jobId: string;
+    try {
+      jobId = (await service.addFeedJob(db, user, feed.id)).id;
+    } catch (error) {
+      console.error("[board] apply failed:", error);
+      return { error: t("That didn't go through. Please try again.", "ما زبط التقديم، الرجاء المحاولة مرة ثانية.") };
+    }
+    (await cookies()).delete(APPLY_COOKIE);
+    redirect(`/${lang}/jobs/${jobId}`);
+  }
+  (await cookies()).set(APPLY_COOKIE, feed.id, { httpOnly: true, secure: isProd, sameSite: "lax", path: "/", maxAge: APPLY_COOKIE_MAX_AGE });
+  redirect(user ? `/${lang}/onboard` : `/${lang}/signup`);
+}
+
+/** Test mode only: fills the empty board with made-up jobs. */
+export async function loadSampleFeedAction(form: FormData) {
+  const lang = langOf(form);
+  if (!testMode) redirect(`/${lang}/board`);
+  await insertSampleFeed(await getDb());
+  refresh();
 }
 
 export async function logoutAction(form: FormData) {

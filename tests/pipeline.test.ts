@@ -80,7 +80,9 @@ describe("renderers", () => {
 
     const text = resumeToText(pack.resume);
     expect(text).toContain("EXPERIENCE");
-    expect(text).toContain("Data Analytics Co-op Trainee, Saudi Telecom Company (stc) (Jan 2025 – Jun 2025)");
+    // Harvard format: organisation on one line, role with dates on the next.
+    expect(text).toContain("Saudi Telecom Company (stc)");
+    expect(text).toContain("Data Analytics Co-op Trainee | Jan 2025 – Jun 2025");
     expect(coverLetterToText(pack.coverLetter, "Noura")).toMatch(/Kind regards,\nNoura$/);
   });
 });

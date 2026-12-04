@@ -1,8 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isUuid } from "@/lib/feed/ids";
 
 /** Sends "/" and any path without a language to the Arabic (default) or English version. */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // A board job id that can't exist gets a real 404 here: once the page streams, its status is fixed at 200.
+  const boardId = /^\/(ar|en)\/board\/([^/]+)\/?$/.exec(pathname)?.[2];
+  if (boardId !== undefined && !isUuid(boardId)) return NextResponse.rewrite(request.nextUrl, { status: 404 });
   if (/^\/(ar|en)(\/|$)/.test(pathname)) return;
   const prefersEnglish = (request.headers.get("accept-language") ?? "").toLowerCase().startsWith("en");
   const url = request.nextUrl.clone();
