@@ -101,7 +101,7 @@ async function saveContacts(db: Db, found: ReturnType<typeof extractContacts>, c
     await db
       .insert(contacts)
       .values({ ...c, emailHash: emailHash(c.email), company, domain, foundAt: now, lastSeenAt: now })
-      .onConflictDoUpdate({ target: contacts.email, set: { lastSeenAt: now, name: c.name ?? sql`${contacts.name}`, role: c.role ?? sql`${contacts.role}`, sourceUrl: c.sourceUrl, sourceKind: c.sourceKind } });
+      .onConflictDoUpdate({ target: contacts.email, set: { company, domain, lastSeenAt: now, name: c.name ?? sql`${contacts.name}`, role: c.role ?? sql`${contacts.role}`, sourceUrl: c.sourceUrl, sourceKind: c.sourceKind } });
   }
 }
 
@@ -351,7 +351,8 @@ export async function emailPanel(db: Db, user: User, jobId: string, available: b
       ? {
           status: draft.status,
           to: draft.recipientEmail,
-          toName: contact?.name ?? contact?.role ?? null,
+          // A careers inbox is shown by its address, not its role.
+          toName: contact?.name ?? (contact?.kind === "person" ? contact.role : null) ?? null,
           subject: draft.subject,
           body: draft.body,
           warnings: draft.warnings,

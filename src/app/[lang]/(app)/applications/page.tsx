@@ -84,7 +84,7 @@ async function Applications({ lang }: { lang: Lang }) {
             <div className="item" key={application.id} style={{ flexWrap: "wrap" }}>
               <Mark name={job.company ?? job.title} />
               <Link className="grow" href={`/${lang}/jobs/${job.id}`} style={{ textDecoration: "none", flexBasis: "calc(100% - 3.5rem)" }}>
-                <b className="en">{job.title}</b>
+                <b><bdi>{job.title}</bdi></b>
                 <span className="small muted"><span className="en">{companyOf(job, t)}</span> · {daysAgo(lang, application.sentAt)}</span>
               </Link>
               {email?.to && (

@@ -43,7 +43,7 @@ export function checkOutreach(profile: CandidateProfile, body: string, jobText =
   const known = new Set([...numbersIn(profileCorpus(profile)), ...numbersIn(jobText)]);
   const bad = numbersIn(body).filter((n) => !known.has(n));
   if (bad.length > 0) {
-    warnings.push({ code: "unsupported_number", message: `The email mentions numbers not in your profile (${bad.join(", ")}). Check it before sending.` });
+    warnings.push({ code: "unsupported_number", message: `The email mentions numbers not in your profile (${bad.join(", ")}). Check it before sending.`, items: bad });
   }
   const words = bodyWords(body);
   const [min, max] = OUTREACH_RULES.draftWords;

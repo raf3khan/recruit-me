@@ -49,6 +49,8 @@ export type ResumeDocument = z.infer<typeof ResumeDocumentSchema>;
 export interface Warning {
   code: "unknown_id" | "unsupported_skill" | "unsupported_number" | "missing_degree_restored" | "length";
   message: string;
+  /** The flagged values (numbers), so the UI can show them under a translated heading. */
+  items?: string[];
 }
 
 /** Give every profile item a stable, predictable id ("edu-0", "exp-1", ...). */

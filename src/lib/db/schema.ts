@@ -267,7 +267,7 @@ export const outreachEmails = pgTable(
     recipientHash: text("recipient_hash").notNull(),
     subject: text("subject").notNull(),
     body: text("body").notNull(),
-    warnings: jsonb("warnings").$type<{ code: string; message: string }[]>().notNull().default([]),
+    warnings: jsonb("warnings").$type<{ code: string; message: string; items?: string[] }[]>().notNull().default([]),
     status: outreachStatus("status").notNull().default("draft"),
     sender: text("sender"),
     providerMessageId: text("provider_message_id"),

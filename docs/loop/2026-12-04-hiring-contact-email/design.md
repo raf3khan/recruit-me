@@ -518,3 +518,78 @@ Flips in `/en`: the sheet head order mirrors (back at the left, pointing left vi
 390 x 844, test mode with mock finder, model and sender, both languages, saved to `test-results/smoke/`:
 `email-option-{ar,en}.png` (E1 live, allowance line), `email-off-{ar,en}.png` (outreach-off company), `email-finding-{ar,en}.png`, `email-contacts-{ar,en}.png` (3 contacts, source links), `email-careers-only-{ar,en}.png`, `email-none-{ar,en}.png`, `email-draft-{ar,en}.png` (top) and `email-draft-foot-{ar,en}.png` (scrolled to footer and send), `email-connect-{ar,en}.png`, `email-limit-free-{ar,en}.png` (paywall), `email-sent-toast-{ar,en}.png`, `job-sent-email-{ar,en}.png` (E6 open), `applications-email-{ar,en}.png` (row, reminder, "They replied"), `optout-{ar,en}.png`, `optout-done-{ar,en}.png`, `optout-bad-{ar,en}.png`, `account-inbox-{ar,en}.png`.
 Also one feminine run in Arabic for `email-draft-ar-f.png` and `email-connect-ar-f.png`.
+
+---
+
+## Design check (4 Dec 2026, after the tester's re-run and the builder's last fixes)
+
+Inputs: the tester's screenshots in `test-results/smoke/` (`email-*`, `optout-*`, `applications-*`, `account-inbox-*`, `rerun-*`), `test-report.md`, and a fresh walk on commit `0bd4ac0` against the dev server (test mode, 390 px iPhone 13 viewport, Next.js dev badge hidden). The fresh walk covered Arabic masculine, Arabic feminine and English. Its screenshots are saved as `test-results/smoke/check-<screen>-<ar|ar-f|en>.png`: `e1`, `e1-nocompany`, `e3-careers`, `e3-contacts`, `e4-top`, `e4-foot`, `e5`, `e4-connected`, `toast`, `e6`, `apps`, `account`, `optout-notoken`.
+
+What holds on every screen in all three runs: `dir` is correct, there is no sideways scroll (`scrollWidth - innerWidth = 0`, and no element sits past the viewport), IBM Plex Sans Arabic is the only computed font, there are no arrow glyphs (the only «» are the Arabic quotation marks in the Applications footer), the back icon mirrors (it points right in Arabic and left in English), every control in the sheet steps is at least 44 px, and there are no console errors or 5xx responses.
+
+Fixed since the tester's report, confirmed on screen:
+- Addresses now wrap after `@` or a dot, never inside a word. The English careers row fits inside the card, so R2 is fixed (`check-e3-contacts-en.png`, `check-e3-careers-ar.png`).
+- The send sheet title for a job with no company reads "أرسل طلبك" / "أرسلي طلبك" / "Send your application" (`check-e1-nocompany-*.png`).
+- The "None found" copy no longer starts with "الشركة غير مذكورة".
+- Back from the draft step clears the error (m6 fixed in code: `email-flow.tsx` draft `onBack` now calls `setError(null)`). The tester's `email-careers-only-*.png` predates this fix.
+
+### Must-fix
+
+**D1. The draft warning shows an English sentence in the Arabic UI.** Screenshot: `email-draft-warn-ar.png`. The Arabic heading "راجع هالأشياء، مو موجودة في ملفك:" sits above the English sentence "The email mentions numbers not in your profile (7, 40). Check it before sending." The design (E4) lists only the flagged items, under a heading in the UI language.
+- `src/lib/outreach/draft.ts:46`: add the numbers to the warning, for example `{ code: "unsupported_number", message, items: bad }`. Add `items?: string[]` to `Warning` in `src/lib/tailoring/assemble.ts`.
+- `src/app/[lang]/(app)/jobs/[id]/email-flow.tsx` lines 503–509: render the heading as `t("These numbers aren't in your profile. Check them:", "هالأرقام مو موجودة في ملفك، راجعها:", "هالأرقام مو موجودة في ملفك، راجعيها:")`, followed by `ul lang="en" dir="ltr"` with one `<li>` per item, or `.chips` with each number in `<bdi dir="ltr">`. Don't render `w.message` in the Arabic UI.
+
+**D2. Sample jobs, and any company whose contacts were saved under an older key, now show "No published email found".** Screenshots: `check-e3-careers-ar.png` from the first fresh attempt was Waha Pay (sample), and Dana Retail (sample) in English also showed the empty state. Both companies had contacts in the tester's first run. This puts the wrong design state (E3 "none") on the main test path.
+- Likely cause: `saveContacts` in `src/lib/outreach/service.ts:104` upserts on `contacts.email` and doesn't update `domain` or `company` on conflict. Contact rows saved under the pre-R1 key (`example.com` or the `.example` host) keep that key, so `select … where domain = 'company:<name>'` returns nothing.
+- Fix: make the unique key `(domain, email)` with a migration, so the same address can be listed for two companies. If that's too much for this round, add `domain` and `company` to the `set` in `onConflictDoUpdate`.
+- The builder should confirm the cause by walking Najd Logistics (sample) on a fresh DB and on the current dev DB.
+
+### Should-fix
+
+**D3. A role inbox is named by its role in the toast and the From/To line.** Screenshots: `check-e4-connected-en.png` shows "To: Graduate hiring · careers@…". The toast reads "Sent to Graduate hiring." / "انرسل لـ Graduate hiring".
+- `email-flow.tsx:287` passes `toName ?? to`. When the contact is `role_inbox`, pass the address instead, or "{company} careers inbox".
+- In `job-client.tsx:420`, render the name in `<bdi>`. Since `t()` returns a string, build the toast as JSX so the name is isolated.
+- The foot line "ينرسل من بريدك، لهالشخص بس." doesn't fit a careers inbox. For `role_inbox` use "ينرسل من بريدك، لهالعنوان بس." / "Goes out from your inbox, to this address only."
+
+**D4. Company names in the sheet title aren't isolated, and "لـ" stands detached before Latin text.** Screenshot: `email-option-ar.png` shows "إرسال لـ SOUM".
+- `job-client.tsx:310` builds the title as a plain string: `إرسال لـ ${company}`. A name like "Waha Pay (sample)" can misplace its parenthesis in RTL. Pass JSX instead: `<>{t("Send to ", "إرسال إلى ")}<bdi>{company}</bdi></>`.
+- Use "إلى" instead of the detached "لـ" here and in `email-flow.tsx:116` ("عندك مسودة جاهزة لـ" → "عندك مسودة جاهزة إلى") and `job-client.tsx:420` ("انرسل لـ" → "انرسل إلى"). This corrects my own copy table (E1 title, email.draftReady, toast.sent).
+
+**D5. The disabled "coming soon" email option has no feminine form.** `email-flow.tsx:86`: `t("From your own inbox. Coming soon.", "من بريدك أنت. قريباً.")` has no third argument. Add `"من بريدك أنتِ. قريباً."`. This line is what production shows in 2a, so every feminine user sees it.
+
+**D6. The draft body scrolls inside a sheet that also scrolls.** Screenshots: `check-e4-foot-ar.png`, `check-e4-foot-en.png`. The textarea is 14 rem tall with about 150 words in it, so on a phone the thumb scrolls the textarea and the sheet in turn.
+- Let the textarea grow with its content: add `.letter textarea.body { field-sizing: content; min-height: 14rem; }` in `globals.css`.
+- `field-sizing` isn't in every Safari version yet, so also set `rows` from the line count in `email-flow.tsx`, for example `rows={Math.max(10, body.split("\n").length + Math.ceil(body.length / 40))}`.
+- The sheet then scrolls alone, and the sticky foot stays in thumb reach.
+
+**D7. Job titles in Applications sit at the wrong edge in Arabic** (from an earlier round, still visible). Screenshots: `check-apps-ar.png`, `applications-ar.png`. "Ecommerce Intern" is pinned to the left of the card while the company line is on the right.
+- Cause: `b.en` is a flex child, so it is blockified, and `.en { direction: ltr }` then aligns it to the left.
+- Fix in `src/app/[lang]/(app)/applications/page.tsx:87` (row title) and the reminder `span.en`: use `<b><bdi>{job.title}</bdi></b>` instead of `className="en"`.
+- Also fix `.en` in `globals.css:65` for inline use only. Add `.en:where(b, span) { display: inline; }`, or document that `.en` must never be put on a block element.
+
+**D8. Small targets on the opt-out page.** This is the one page a recipient (not a candidate) sees, on a phone. The legal links measure 22 px tall and the language button 33 px. Screenshots: `optout-ar.png`, `check-optout-notoken-ar.png`.
+- In `globals.css`, give the shared legal links `min-height: 2.75rem; display: inline-flex; align-items: center;`. The class is in `src/components/legal.tsx`.
+- Give `.lang-btn` `min-height: 2.75rem`.
+- This also fixes Terms, Privacy and Refund.
+
+### Nice-to-have
+
+- **Tag placement on the careers row.** When a row carries "إيميل التوظيف", the tag takes about a third of the width, so `careers@lucidmotors.` / `example` breaks onto two lines (`check-e3-careers-ar.png`). Move the tag under the title (`span.tag` inside the text column, `justify-self: start`) so the address gets the full width.
+- **Account inbox address.** It wraps across two bold lines (`check-account-en.png`). Render it as `span` at `.small` size, not `b`, so a typical address fits on one line. The label "بريد تجريبي" can stay as the muted second line.
+- **The sent email card (E6).** The subject runs into the body as a plain first line (`check-e6-ar.png`). Add a `dt "الموضوع" / "Subject"` row to the `dl.mail-meta` above it, and drop the subject from the `pre`.
+- **Opt-out with no token.** The h1 and the card h2 both read "إيقاف إيميلات المتقدّمين" (`check-optout-notoken-ar.png`). Change the h2 to "افتح الرابط من الإيميل" / "Open the link from the email", and add the `span.mark` with the mail icon so this state matches the others.
+- **Applications "By email" tag.** It uses `<bdi className="addr">` for a person's name. `.addr` is meant for addresses, so use a plain `<bdi>`.
+- **Logical CSS.** `email-flow.tsx` lines 128, 130, 570 and 576 use `marginTop`. Change them to `marginBlockStart`. `profile-editor.tsx:33,47,57` still uses `textAlign: "left"` and `paddingLeft` (from an earlier round). Change these to `textAlign: "start"` and `paddingInlineStart`.
+- **Token for the sticky-foot shadow.** `.sheet-foot` hard-codes `rgba(20, 26, 36, .25)`. Add `--shadow-up: 0 -10px 12px -12px rgba(20, 26, 36, .25)` next to `--shadow-1` and `--shadow-2`, with a dark-theme value, and use it.
+- **Copy footnote.** The sign-off is "Kind regards," and the footer text differs from the placeholder in section 3 (see tester m9). This is acceptable while the lawyer decides, but update the copy table so the design and the build agree.
+
+### Checked and fine
+
+- E1: option order is site, Word, email. Email never preselects. The allowance line uses `emailsCount` ("باقي لك 3 من 3 إيميلات هالشهر"). Outreach-off shows "مو متاح" with its reason.
+- E2: `role="status"` line, `aria-hidden` skeletons, the never-guess note.
+- E3: the source link is outside the label and 44 px tall. The full host is shown ("soum.example/careers"). The careers-only note uses `reminder intent`.
+- E4: the sticky foot stays within thumb reach (foot box 562–664 px in a 664 px viewport). The opt-out footer is read-only and dashed. Attachments are static chips. The counter is in the UI language.
+- E5: Gmail and Outlook are plain text with no logos, disabled with "قريباً". The test inbox shows only in test mode.
+- Feminine run: "لمين ترسلين؟", "جهّزي المسودة", "وصّلي بريدك", "ترسلين من عنوانك أنتِ", "احفظي".
+- Opt-out page: gender-neutral, `noindex, nofollow`, masked address `s•••@lucidmotors.example` in LTR, one confirm button within thumb reach.
+- Look: only existing tokens. `--sky` on the empty-state mark, `--mint` on the opt-out mark, `.dev` amber for test mode. Nothing borrowed from another product.

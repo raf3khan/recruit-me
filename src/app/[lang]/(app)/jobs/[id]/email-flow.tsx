@@ -83,7 +83,7 @@ export function EmailOption({ lang, t, panel, plan, pressed, onPick }: { lang: L
         <span className="oi"><Icon name="mail" /></span>
         <span style={{ flex: 1 }}>
           <b>{t("Email someone who can hire", "أرسل إيميل لأحد يقدر يوظّفك", "أرسلي إيميل لأحد يقدر يوظّفك")}</b>
-          <span className="small muted" style={{ display: "block" }}>{t("From your own inbox. Coming soon.", "من بريدك أنت. قريباً.")}</span>
+          <span className="small muted" style={{ display: "block" }}>{t("From your own inbox. Coming soon.", "من بريدك أنت. قريباً.", "من بريدك أنتِ. قريباً.")}</span>
         </span>
         <span className="tag">{t("Soon", "قريباً")}</span>
       </button>
@@ -113,7 +113,7 @@ export function EmailOption({ lang, t, panel, plan, pressed, onPick }: { lang: L
         <span className="small muted" style={{ display: "block" }}>
           {panel.draft?.status === "draft" ? (
             <>
-              {t("Draft ready for ", "عندك مسودة جاهزة لـ ")}
+              {t("Draft ready for ", "عندك مسودة جاهزة إلى ")}
               <bdi>{panel.draft.toName ?? panel.draft.to}</bdi>
             </>
           ) : (
@@ -502,10 +502,12 @@ export function EmailFlow(props: {
       </p>
       {flagged.length > 0 && (
         <div className="warnbox">
-          <b>{t("Check these, they aren't in your profile:", "راجع هالأشياء، مو موجودة في ملفك:", "راجعي هالأشياء، مو موجودة في ملفك:")}</b>
-          <ul lang="en" dir="ltr" style={{ margin: ".3rem 0 0", textAlign: "start" }}>
-            {flagged.map((w) => <li key={w.message}>{w.message}</li>)}
-          </ul>
+          <b>{t("These numbers aren't in your profile. Check them before sending:", "هالأرقام مو موجودة في ملفك، راجعها قبل الإرسال:", "هالأرقام مو موجودة في ملفك، راجعيها قبل الإرسال:")}</b>
+          <p style={{ margin: ".3rem 0 0" }}>
+            {[...new Set(flagged.flatMap((w) => w.items ?? []))].map((n, i) => (
+              <span key={n}>{i > 0 && "، "}<bdi dir="ltr">{n}</bdi></span>
+            ))}
+          </p>
         </div>
       )}
       <div className="letter" lang="en">
@@ -548,7 +550,7 @@ export function EmailFlow(props: {
           </button>
         </div>
         {savedNote && <span className="small muted" role="status">{t("Saved", "انحفظ")}</span>}
-        <p className="small muted" style={{ margin: 0 }}>{t("Goes out from your inbox, to this person only.", "ينرسل من بريدك، لهالشخص بس.")}</p>
+        <p className="small muted" style={{ margin: 0 }}>{t("Goes out from your inbox, to this address only.", "ينرسل من بريدك، لهالعنوان بس.")}</p>
       </div>
     </>
   );

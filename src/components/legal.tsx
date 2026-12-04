@@ -12,7 +12,7 @@ export function LegalLinks({ lang }: { lang: Lang }) {
   return (
     <nav className="small muted" aria-label={lang === "ar" ? "السياسات" : "Policies"} style={{ display: "flex", gap: ".9rem", flexWrap: "wrap", justifyContent: "center" }}>
       {DOCS.map((d) => (
-        <Link key={d} href={`/${lang}/${d}`} className="muted">
+        <Link key={d} href={`/${lang}/${d}`} className="muted legal-link">
           {TITLES[d][lang]}
         </Link>
       ))}

@@ -28,6 +28,9 @@ function Sheet({ label, onClose, children }: { label: string; onClose: () => voi
   );
 }
 
+/** Isolates a name inside a plain string (like <bdi>), so Latin names don't reorder Arabic text. */
+const iso = (s: string) => `\u2068${s}\u2069`;
+
 function SheetHead({ title, onClose, closeLabel }: { title: string; onClose: () => void; closeLabel: string }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
@@ -307,7 +310,7 @@ export function JobActions(props: {
             <input type="hidden" name="lang" value={lang} />
             <input type="hidden" name="jobId" value={jobId} />
             <input type="hidden" name="method" value={method} />
-            <SheetHead title={props.companyKnown ? t(`Send to ${company}`, `إرسال لـ ${company}`) : t("Send your application", "أرسل طلبك", "أرسلي طلبك")} onClose={() => setSheet(null)} closeLabel={t("Close", "إغلاق")} />
+            <SheetHead title={props.companyKnown ? t(`Send to ${iso(company)}`, `إرسال إلى ${iso(company)}`) : t("Send your application", "أرسل طلبك", "أرسلي طلبك")} onClose={() => setSheet(null)} closeLabel={t("Close", "إغلاق")} />
             <p className="muted small">
               {t("Choose how to send. Nothing goes out until you confirm.", "اختر طريقة الإرسال. ما يطلع شي إلا لما تأكد.", "اختاري طريقة الإرسال. ما يطلع شي إلا لما تأكدين.")}
             </p>
@@ -416,8 +419,8 @@ export function JobActions(props: {
                 test
                   ? t("Test mode: saved to the test outbox, not really sent.", "وضع الاختبار: انحفظ في الصندوق التجريبي وما انرسل فعلياً.")
                   : t(
-                      `Sent to ${name}. We'll remind you to follow up in ${OUTREACH_RULES.followUpWorkingDays} working days.`,
-                      `انرسل لـ ${name}، ونذكّرك بالمتابعة بعد ${OUTREACH_RULES.followUpWorkingDays} أيام عمل.`,
+                      `Sent to ${iso(name)}. We'll remind you to follow up in ${OUTREACH_RULES.followUpWorkingDays} working days.`,
+                      `انرسل إلى ${iso(name)}، ونذكّرك بالمتابعة بعد ${OUTREACH_RULES.followUpWorkingDays} أيام عمل.`,
                     ),
               );
             }}
