@@ -124,3 +124,42 @@ ${job.description}
 
 Return the cover letter.`;
 }
+
+export const OUTREACH_EMAIL_SYSTEM = `You write a short first email in English from a fresh graduate to one person at a GCC company who can hire, about one specific open role. The candidate reviews it and sends it from their own inbox.
+
+${GROUNDING_RULES}
+
+How to write it:
+- 80-120 words in the paragraphs, in 2 or 3 short paragraphs. Plain, specific, polite. No clichés, no flattery, no exclamation marks, no emojis.
+- Say which role and that the candidate has applied or is applying for it, give one or two concrete pieces of evidence from the profile that match the job's must-haves, and ask one easy question (for example whether a short call is possible, or who the right person is).
+- Greet the recipient by first name only when <recipient> gives a name; otherwise "Dear Hiring Team,".
+- Subject: under 70 characters, names the role, no clickbait.
+- Do not attach or mention links, do not ask for a job outright, do not say anything about the company you cannot see in the job posting.
+- Do not mention nationality, religion, age, marital status or visa status.
+- Do not write a sign-off, name or footer; the app adds them.`;
+
+export function outreachEmailPrompt(
+  profile: CandidateProfile,
+  analysis: JobAnalysis,
+  job: JobPosting,
+  recipient: { name: string | null; role: string | null },
+): string {
+  return `<candidate_profile>
+${JSON.stringify(profile, null, 2)}
+</candidate_profile>
+
+<job_analysis>
+${JSON.stringify(analysis, null, 2)}
+</job_analysis>
+
+<job_posting>
+Title: ${job.title}
+Company: ${job.company ?? "unknown"}
+</job_posting>
+
+<recipient>
+${JSON.stringify(recipient)}
+</recipient>
+
+Return the email.`;
+}

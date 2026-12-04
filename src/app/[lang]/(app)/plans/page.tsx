@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db";
 import { emailsCount, isLang, packsCount, translator, type Lang } from "@/lib/i18n";
 import { getBillingProvider, latestSubscription, plansFor } from "@/lib/billing";
 import { checkoutAction, devSetPlanAction, manageSubscriptionAction } from "../../actions";
+import { getMailSender } from "@/lib/outreach/sender";
 
 async function Plans({ lang, searchParams }: { lang: Lang; searchParams: PageProps<"/[lang]/plans">["searchParams"] }) {
   const user = await requireUser(lang);
@@ -13,6 +14,14 @@ async function Plans({ lang, searchParams }: { lang: Lang; searchParams: PagePro
   const db = await getDb();
   const usage = await usageFor(db, user);
   const plus = user.plan === "plus";
+  let emailLive = false;
+  try {
+    emailLive = getMailSender() !== null;
+  } catch {
+    emailLive = false;
+  }
+  const soonEn = emailLive ? "" : " (coming soon)";
+  const soonAr = emailLive ? "" : " (قريباً)";
   const { billing } = await searchParams;
   const subscription = await latestSubscription(db, user.id);
   const plans = plansFor(getBillingProvider().name);
@@ -53,7 +62,7 @@ async function Plans({ lang, searchParams }: { lang: Lang; searchParams: PagePro
           <div className="price">{t("Free forever", "مجاناً دائماً")}</div>
           <ul>
             <li>{t(`${packsCount("en", PLAN_LIMITS.free.packs)} a month (resume + letter)`, `${packsCount("ar", PLAN_LIMITS.free.packs)} بالشهر (سيرة + خطاب)`)}</li>
-            <li>{t(`${emailsCount("en", PLAN_LIMITS.free.emails)} to hiring managers a month (coming soon)`, `${emailsCount("ar", PLAN_LIMITS.free.emails)} لمسؤولي التوظيف بالشهر (قريباً)`)}</li>
+            <li>{t(`${emailsCount("en", PLAN_LIMITS.free.emails)} to people who can hire, a month${soonEn}`, `${emailsCount("ar", PLAN_LIMITS.free.emails)} لأشخاص يقدرون يوظّفون، بالشهر${soonAr}`)}</li>
             <li>{t("Tips for every application", "نصائح لكل تقديم")}</li>
             <li>{t("Application tracker and follow-up reminders", "متابعة التقديمات وتذكير بالمتابعة")}</li>
           </ul>
@@ -68,7 +77,7 @@ async function Plans({ lang, searchParams }: { lang: Lang; searchParams: PagePro
           </div>
           <ul>
             <li>{t(`${packsCount("en", PLAN_LIMITS.plus.packs)} a month`, `${packsCount("ar", PLAN_LIMITS.plus.packs)} بالشهر`)}</li>
-            <li>{t(`${emailsCount("en", PLAN_LIMITS.plus.emails)} to hiring managers a month, from your inbox (coming soon)`, `${emailsCount("ar", PLAN_LIMITS.plus.emails)} لمسؤولي التوظيف بالشهر من بريدك (قريباً)`)}</li>
+            <li>{t(`${emailsCount("en", PLAN_LIMITS.plus.emails)} to people who can hire, a month, from your inbox${soonEn}`, `${emailsCount("ar", PLAN_LIMITS.plus.emails)} لأشخاص يقدرون يوظّفون، بالشهر من بريدك${soonAr}`)}</li>
             <li>{t("Sharper writing with a stronger model", "كتابة أدق بنموذج أقوى")}</li>
           </ul>
           {plus ? (

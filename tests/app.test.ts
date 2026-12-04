@@ -164,12 +164,12 @@ describe("packs and the free limit", () => {
 });
 
 describe("sending and privacy", () => {
-  it("records a send only after preparing, and email needs Max", async () => {
+  it("records a send only after preparing; email only after a real outreach send", async () => {
     const user = await onboarded();
     const job = await service.addJob(db, user, SAMPLE_JOB);
     await expect(service.markSent(db, user, job.id, "site")).rejects.toThrow("not_prepared");
     await service.prepareJob(db, user, job.id, new MockProvider());
-    await expect(service.markSent(db, user, job.id, "email")).rejects.toBeInstanceOf(service.LimitReached);
+    await expect(service.markSent(db, user, job.id, "email")).rejects.toThrow("not_emailed");
     const app = await service.markSent(db, user, job.id, "word");
     expect(app.status).toBe("sent");
     expect(service.needsFollowUp(app)).toBe(false);

@@ -5,11 +5,15 @@ import { requireUser } from "@/lib/auth/current";
 import { isLang, translator, type Lang } from "@/lib/i18n";
 import { logoutAction, notificationsAction, setAddressAction } from "../../actions";
 import { DeleteAccount } from "./delete-account";
+import { getDb } from "@/lib/db";
+import { activeConnection } from "@/lib/outreach/service";
+import { disconnectInboxAction } from "../../outreach-actions";
 
 async function Account({ lang }: { lang: Lang }) {
   const user = await requireUser(lang);
   const t = translator(lang, user.addressForm);
   const n = user.notifications;
+  const inbox = await activeConnection(await getDb(), user);
   return (
     <>
       <div className="card">
@@ -56,11 +60,35 @@ async function Account({ lang }: { lang: Lang }) {
       </form>
 
       <div className="card">
+        <div className="card-head"><h2>{t("Your inbox", "بريدك")}</h2></div>
+        {inbox ? (
+          <div className="item">
+            <Icon name="mail" />
+            <span className="grow" style={{ minWidth: 0 }}>
+              <b><bdi dir="ltr" className="addr">{inbox.accountEmail}</bdi></b>
+              <span className="small muted">{inbox.provider === "mock" ? t("Test inbox", "بريد تجريبي") : inbox.provider === "google" ? "Gmail" : "Outlook"}</span>
+            </span>
+            <form action={disconnectInboxAction}>
+              <input type="hidden" name="lang" value={lang} />
+              <button className="btn btn-ghost">{t("Disconnect", "افصل البريد", "افصلي البريد")}</button>
+            </form>
+          </div>
+        ) : (
+          <>
+            <p className="small muted" style={{ margin: 0 }}>
+              {t("Not connected. You connect it the first time you send an email.", "مو متصل. توصّله أول مرة ترسل فيها إيميل.", "مو متصل. توصّلينه أول مرة ترسلين فيها إيميل.")}
+            </p>
+            <p className="small muted" style={{ margin: 0 }}>{t("Gmail and Outlook coming soon.", "Gmail وOutlook قريباً.")}</p>
+          </>
+        )}
+      </div>
+
+      <div className="card">
         <div className="card-head"><h2>{t("Your data", "بياناتك")}</h2></div>
         <div className="list">
           <a className="item" href="/api/account/export" download>
             <Icon name="doc" />
-            <span className="grow"><b>{t("Download a copy of your data", "حمّل نسخة من بياناتك", "حمّلي نسخة من بياناتك")}</b><span className="small muted">{t("Your profile, jobs and applications as a file", "ملفك ووظائفك وتقديماتك في ملف واحد")}</span></span>
+            <span className="grow"><b>{t("Download a copy of your data", "حمّل نسخة من بياناتك", "حمّلي نسخة من بياناتك")}</b><span className="small muted">{t("Your profile, jobs, applications and emails as a file", "ملفك ووظائفك وتقديماتك وإيميلاتك في ملف واحد")}</span></span>
             <span className="chev"><Icon name="chev" /></span>
           </a>
           <Link className="item" href={`/${lang}/plans`}>

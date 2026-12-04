@@ -47,7 +47,7 @@ export const ResumeDocumentSchema = z.object({
 export type ResumeDocument = z.infer<typeof ResumeDocumentSchema>;
 
 export interface Warning {
-  code: "unknown_id" | "unsupported_skill" | "unsupported_number" | "missing_degree_restored";
+  code: "unknown_id" | "unsupported_skill" | "unsupported_number" | "missing_degree_restored" | "length";
   message: string;
 }
 

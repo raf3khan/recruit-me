@@ -164,3 +164,12 @@ export const CoverLetterSchema = z.object({
 });
 
 export type CoverLetter = z.infer<typeof CoverLetterSchema>;
+
+/** A short first email to someone who can hire. The app adds the sign-off and opt-out line. */
+export const OutreachDraftSchema = z.object({
+  subject: z.string().describe("Under 70 characters, names the role"),
+  greeting: z.string().describe('e.g. "Dear Sara," or "Dear Hiring Team,"'),
+  paragraphs: z.array(z.string()).describe("2-3 short paragraphs, 80-120 words in total"),
+});
+
+export type OutreachDraft = z.infer<typeof OutreachDraftSchema>;

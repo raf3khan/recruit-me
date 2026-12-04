@@ -7,6 +7,10 @@ export interface Board {
   slug: string;
   /** Where the employer mostly hires, for reference only. Each job's own location decides. */
   countries: string[];
+  /** The employer's own site, crawled for published hiring contacts. Unknown: the job post only. */
+  site?: string;
+  /** False: no email to anyone at this employer (published contacts are EU/UK staff). */
+  outreach?: boolean;
 }
 
 /** A job as an adapter parses it, before the GCC filter and storage. */

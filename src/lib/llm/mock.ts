@@ -1,4 +1,4 @@
-import type { CandidateProfile, CoverLetter, JobAnalysis, JobPosting, TailoredResume } from "../tailoring/schemas";
+import type { CandidateProfile, CoverLetter, JobAnalysis, JobPosting, OutreachDraft, TailoredResume } from "../tailoring/schemas";
 import { SAMPLE_PROFILE } from "../tailoring/sample";
 import type { LlmProvider, StructuredRequest } from "./provider";
 
@@ -25,6 +25,8 @@ export class MockProvider implements LlmProvider {
         return mockTailor(input.profile as CandidateProfile);
       case "write_cover_letter":
         return mockLetter(input.profile as CandidateProfile, input.job as JobPosting);
+      case "write_outreach_email":
+        return mockOutreach(input.profile as CandidateProfile, input.job as JobPosting, input.recipient as { name: string | null });
     }
   }
 }
@@ -86,5 +88,21 @@ function mockLetter(profile: CandidateProfile, job: JobPosting): CoverLetter {
       "I would welcome the chance to discuss how I can contribute to your team.",
     ],
     closing: "Kind regards,",
+  };
+}
+
+function mockOutreach(profile: CandidateProfile, job: JobPosting, recipient: { name: string | null }): OutreachDraft {
+  const field = profile.education[0]?.field ?? "my studies";
+  const school = profile.education[0]?.institution ?? "university";
+  const skills = profile.skills.slice(0, 2).join(" and ") || "data work";
+  const company = job.company ?? "your team";
+  return {
+    subject: `${job.title}: a short introduction`.slice(0, 70),
+    greeting: recipient.name ? `Dear ${recipient.name.split(" ")[0]},` : "Dear Hiring Team,",
+    paragraphs: [
+      `I have applied for the ${job.title} role at ${company} and wanted to introduce myself briefly. I studied ${field} at ${school}, and the role's focus matches what I have been working on.`,
+      `In my recent work I used ${skills} to turn raw data into reports that teams relied on, and I enjoy explaining results to people who are not technical.`,
+      "Would a short call in the next few weeks be possible, or could you point me to the right person on the team? Thank you for your time.",
+    ],
   };
 }
