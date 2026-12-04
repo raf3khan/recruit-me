@@ -202,6 +202,130 @@ export const subscriptions = pgTable(
   (t) => [uniqueIndex("subscriptions_provider_sub_idx").on(t.provider, t.subscriptionId), index("subscriptions_user_idx").on(t.userId)],
 );
 
+// --- outreach (email to someone who can hire) ---------------------------------
+
+export const contactKind = pgEnum("contact_kind", ["person", "role_inbox"]);
+export const contactSource = pgEnum("contact_source", ["job_post", "company_site"]);
+export const outreachStatus = pgEnum("outreach_status", ["draft", "sending", "sent", "failed"]);
+export const suppressionReason = pgEnum("suppression_reason", ["opt_out", "bounce", "manual"]);
+export const mailProvider = pgEnum("mail_provider", ["mock", "google", "microsoft"]);
+
+/**
+ * Published business addresses found on a job post or a company's own site. Shared by all
+ * candidates, so a company is crawled once and the per-recipient cap works. Never guessed.
+ * Deleted when unused for 90 days (cron) or when the person opts out.
+ */
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    emailHash: text("email_hash").notNull(),
+    name: text("name"),
+    role: text("role"),
+    kind: contactKind("kind").notNull(),
+    company: text("company").notNull(),
+    /** The company key the lookup ran for: the employer's site host, or "company:<name>". */
+    domain: text("domain").notNull(),
+    sourceUrl: text("source_url").notNull(),
+    sourceKind: contactSource("source_kind").notNull(),
+    foundAt: timestamp("found_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("contacts_domain_email_idx").on(t.domain, t.email), index("contacts_hash_idx").on(t.emailHash)],
+);
+
+/** One row per paid company lookup: the 30-day cache and the credit log. No personal data. */
+export const contactLookups = pgTable(
+  "contact_lookups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    domain: text("domain").notNull(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    finder: text("finder").notNull(),
+    credits: integer("credits").notNull().default(0),
+    /** Addresses found; -1 when the lookup failed (counts toward the day, not the cache). */
+    found: integer("found").notNull().default(0),
+    ranAt: timestamp("ran_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("contact_lookups_domain_idx").on(t.domain, t.ranAt), index("contact_lookups_user_idx").on(t.userId, t.ranAt)],
+);
+
+/** The candidate's email to one contact for one job. Sent only by the candidate's own tap. */
+export const outreachEmails = pgTable(
+  "outreach_emails",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+    recipientEmail: text("recipient_email").notNull(),
+    recipientHash: text("recipient_hash").notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    warnings: jsonb("warnings").$type<{ code: string; message: string; items?: string[] }[]>().notNull().default([]),
+    status: outreachStatus("status").notNull().default("draft"),
+    sender: text("sender"),
+    providerMessageId: text("provider_message_id"),
+    optOutToken: text("opt_out_token").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("outreach_job_idx").on(t.jobId),
+    uniqueIndex("outreach_token_idx").on(t.optOutToken),
+    index("outreach_user_sent_idx").on(t.userId, t.sentAt),
+    index("outreach_recipient_idx").on(t.recipientHash, t.sentAt),
+  ],
+);
+
+/** Platform-wide do-not-email list. Only the SHA-256 of the address is kept. */
+/**
+ * One row per email sent (or being sent), kept apart from the candidate's data so it survives
+ * account deletion: the opt-out link keeps working and the per-recipient cap still holds.
+ * No address and no user id: a hash of each, and the masked address the opt-out page shows.
+ */
+export const outreachSends = pgTable(
+  "outreach_sends",
+  {
+    optOutToken: text("opt_out_token").primaryKey(),
+    recipientHash: text("recipient_hash").notNull(),
+    masked: text("masked").notNull(),
+    senderHash: text("sender_hash").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("outreach_sends_recipient_idx").on(t.recipientHash, t.sentAt)],
+);
+
+export const suppressions = pgTable("suppressions", {
+  emailHash: text("email_hash").primaryKey(),
+  reason: suppressionReason("reason").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** The candidate's connected inbox. Tokens are sealed (AES-256-GCM, MAIL_TOKEN_KEY) and never exported. */
+export const mailConnections = pgTable(
+  "mail_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: mailProvider("provider").notNull(),
+    accountEmail: text("account_email").notNull(),
+    tokenEnc: text("token_enc"),
+    scope: text("scope"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [index("mail_connections_user_idx").on(t.userId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Subscription = typeof subscriptions.$inferSelect;
 export type Job = typeof jobs.$inferSelect;
@@ -210,3 +334,6 @@ export type NewFeedJob = typeof feedJobs.$inferInsert;
 export type Pack = typeof packs.$inferSelect;
 export type Application = typeof applications.$inferSelect;
 
+export type Contact = typeof contacts.$inferSelect;
+export type OutreachEmail = typeof outreachEmails.$inferSelect;
+export type MailConnection = typeof mailConnections.$inferSelect;

@@ -11,6 +11,10 @@ import { getDb } from "@/lib/db";
 import { Icon } from "@/components/icon";
 import { isLang, translator, type Lang } from "@/lib/i18n";
 import { JobActions, PrepareCard } from "./job-client";
+import { isTestMode } from "@/lib/mode";
+import { getMailSender } from "@/lib/outreach/sender";
+import { emailPanel } from "@/lib/outreach/service";
+import { appUrl } from "@/lib/outreach/app-url";
 
 async function Review({ lang, params }: { lang: Lang; params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -59,6 +63,16 @@ async function Review({ lang, params }: { lang: Lang; params: Promise<{ id: stri
   }
 
   const p = pack.pack;
+  // No paid service runs here: this only reads what's stored and the caps.
+  let sender = null;
+  try {
+    sender = getMailSender();
+  } catch (error) {
+    console.error("[outreach] mail sender misconfigured", error);
+  }
+  // Email needs a sender and a fixed public address for the opt-out link (APP_URL).
+  const site = sender ? await appUrl() : null;
+  const email = sender && site ? await emailPanel(db, user, job.id, true, site) : null;
   return (
     <>
       {head}
@@ -101,6 +115,9 @@ async function Review({ lang, params }: { lang: Lang; params: Promise<{ id: stri
         fullName={p.resume.fullName}
         sent={Boolean(application)}
         resume={<ResumePreview doc={p.resume} />}
+        email={email}
+        test={isTestMode()}
+        companyKnown={Boolean(job.company)}
       />
     </>
   );

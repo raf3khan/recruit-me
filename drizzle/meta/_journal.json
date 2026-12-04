@@ -22,6 +22,20 @@
       "when": 1796282197492,
       "tag": "0002_feed",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796378065754,
+      "tag": "0003_outreach",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796381105594,
+      "tag": "0004_outreach_safety",
+      "breakpoints": true
     }
   ]
 }

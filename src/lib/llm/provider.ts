@@ -7,7 +7,7 @@ import type { z } from "zod";
  * provider can be swapped (Claude today, a Saudi-hosted model such as ALLaM
  * later) without touching the tailoring code.
  */
-export type TaskName = "extract_profile" | "analyze_job" | "tailor_resume" | "write_cover_letter";
+export type TaskName = "extract_profile" | "analyze_job" | "tailor_resume" | "write_cover_letter" | "write_outreach_email";
 
 export interface StructuredRequest<T> {
   /** Which pipeline step is asking. Used for logging, routing and the mock. */

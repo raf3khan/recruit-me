@@ -3,8 +3,12 @@ import type { Db } from "@/lib/db";
 import {
   applications,
   consents,
+  contactLookups,
+  contacts,
   feedJobs,
   jobs,
+  mailConnections,
+  outreachEmails,
   packs,
   users,
   type Application,
@@ -20,6 +24,8 @@ import type { AddressForm, CandidateProfile, CoverLetter, JobPosting } from "@/l
 import { fitLevel } from "./fit";
 import { feedLocation } from "./options";
 import { usageFor } from "./usage";
+import { addWorkingDays } from "@/lib/outreach/days";
+import { OUTREACH_RULES } from "@/lib/plan-limits";
 
 /**
  * Everything the app does with a user's data. Each function takes the signed-in
@@ -195,7 +201,15 @@ export async function skipJob(db: Db, user: User, jobId: string) {
 export async function markSent(db: Db, user: User, jobId: string, method: Application["method"]): Promise<Application> {
   const row = await getJob(db, user, jobId);
   if (!row.pack) throw new Error("not_prepared");
-  if (method === "email" && user.plan !== "plus") throw new LimitReached();
+  // Email is recorded only after the candidate's own send (outreach/service.ts), which checks
+  // the monthly PLAN_LIMITS.emails for every plan (Free keeps 3: Rafay, 4 Dec 2026).
+  if (method === "email") {
+    const [sent] = await db
+      .select({ id: outreachEmails.id })
+      .from(outreachEmails)
+      .where(and(eq(outreachEmails.jobId, jobId), eq(outreachEmails.userId, user.id), eq(outreachEmails.status, "sent")));
+    if (!sent) throw new Error("not_emailed");
+  }
   if (row.application) return row.application;
   const [app] = await db.insert(applications).values({ userId: user.id, jobId, method }).onConflictDoNothing().returning();
   return app ?? (await getJob(db, user, jobId)).application!;
@@ -203,9 +217,15 @@ export async function markSent(db: Db, user: User, jobId: string, method: Applic
 
 export async function listApplications(db: Db, user: User) {
   return db
-    .select({ application: applications, job: jobs })
+    .select({
+      application: applications,
+      job: jobs,
+      email: { to: outreachEmails.recipientEmail, sentAt: outreachEmails.sentAt, name: contacts.name, role: contacts.role, kind: contacts.kind },
+    })
     .from(applications)
     .innerJoin(jobs, eq(jobs.id, applications.jobId))
+    .leftJoin(outreachEmails, and(eq(outreachEmails.jobId, applications.jobId), eq(outreachEmails.status, "sent")))
+    .leftJoin(contacts, eq(contacts.id, outreachEmails.contactId))
     .where(eq(applications.userId, user.id))
     .orderBy(desc(applications.sentAt));
 }
@@ -224,9 +244,14 @@ export async function markFollowedUp(db: Db, user: User, applicationId: string) 
 /** Days after sending before we suggest a follow-up. */
 export const FOLLOW_UP_DAYS = 5;
 
-export function needsFollowUp(app: Application, now = new Date()): boolean {
-  return app.status === "sent" && !app.followedUpAt && now.getTime() - app.sentAt.getTime() >= FOLLOW_UP_DAYS * 86400000;
+export function needsFollowUp(app: Application, now = new Date(), location: string | null = null): boolean {
+  if (app.status !== "sent" || app.followedUpAt) return false;
+  // Emails: 5 working days (spec 21 Nov 2026). Site and Word: 5 calendar days, as before.
+  if (app.method === "email") return now.getTime() >= addWorkingDays(app.sentAt, OUTREACH_RULES.followUpWorkingDays, isUae(location) ? "AE" : null).getTime();
+  return now.getTime() - app.sentAt.getTime() >= FOLLOW_UP_DAYS * 86400000;
 }
+
+const isUae = (location: string | null) => /\b(uae|dubai|abu dhabi|sharjah|ajman|united arab emirates)\b|الإمارات|دبي|أبوظبي/i.test(location ?? "");
 
 export async function setPlan(db: Db, user: User, plan: User["plan"]) {
   await db.update(users).set({ plan }).where(eq(users.id, user.id));
@@ -234,12 +259,39 @@ export async function setPlan(db: Db, user: User, plan: User["plan"]) {
 
 /** Everything we hold about the user, for "Download my data" (PDPL right of access). */
 export async function exportData(db: Db, user: User) {
-  const [userJobs, userPacks, userApps, userConsents, userSubs] = await Promise.all([
+  const [userJobs, userPacks, userApps, userConsents, userSubs, userOutreach, userInboxes, userLookups] = await Promise.all([
     db.select().from(jobs).where(eq(jobs.userId, user.id)),
     db.select().from(packs).where(eq(packs.userId, user.id)),
     db.select().from(applications).where(eq(applications.userId, user.id)),
     db.select().from(consents).where(eq(consents.userId, user.id)),
     db.select().from(subscriptions).where(eq(subscriptions.userId, user.id)),
+    db
+      .select({
+        jobId: outreachEmails.jobId,
+        to: outreachEmails.recipientEmail,
+        toName: contacts.name,
+        toRole: contacts.role,
+        foundOn: contacts.sourceUrl,
+        subject: outreachEmails.subject,
+        body: outreachEmails.body,
+        warnings: outreachEmails.warnings,
+        status: outreachEmails.status,
+        sender: outreachEmails.sender,
+        sentAt: outreachEmails.sentAt,
+        createdAt: outreachEmails.createdAt,
+      })
+      .from(outreachEmails)
+      .leftJoin(contacts, eq(contacts.id, outreachEmails.contactId))
+      .where(eq(outreachEmails.userId, user.id)),
+    // Never the sealed token.
+    db
+      .select({ provider: mailConnections.provider, accountEmail: mailConnections.accountEmail, createdAt: mailConnections.createdAt, revokedAt: mailConnections.revokedAt })
+      .from(mailConnections)
+      .where(eq(mailConnections.userId, user.id)),
+    db
+      .select({ company: contactLookups.domain, ranAt: contactLookups.ranAt })
+      .from(contactLookups)
+      .where(eq(contactLookups.userId, user.id)),
   ]);
   return {
     exportedAt: new Date().toISOString(),
@@ -258,6 +310,9 @@ export async function exportData(db: Db, user: User) {
     applications: userApps,
     consents: userConsents,
     subscriptions: userSubs,
+    outreachEmails: userOutreach,
+    mailConnections: userInboxes,
+    contactLookups: userLookups,
   };
 }
 

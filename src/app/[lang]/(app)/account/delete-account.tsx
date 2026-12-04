@@ -21,7 +21,11 @@ export function DeleteAccount({ lang, addressForm }: { lang: Lang; addressForm: 
       <input type="hidden" name="lang" value={lang} />
       <input type="hidden" name="confirm" value="yes" />
       <b>{t("Are you sure?", "متأكد؟", "متأكدة؟")}</b>
-      <span>{t("This deletes your profile, resumes, jobs and applications right away. It can't be undone.", "نحذف ملفك وسيرك ووظائفك وتقديماتك فوراً. وما نقدر نرجعها.")}</span>
+      <span>{t(
+        "This deletes your profile, resumes, jobs, applications and the emails you drafted right away, and disconnects your inbox. It can't be undone.",
+        "نحذف ملفك وسيرك ووظائفك وتقديماتك والإيميلات اللي كتبتها فوراً، ونفصل بريدك. وما نقدر نرجعها.",
+        "نحذف ملفك وسيرك ووظائفك وتقديماتك والإيميلات اللي كتبتِها فوراً، ونفصل بريدك. وما نقدر نرجعها.",
+      )}</span>
       <div className="row-btns">
         <button className="btn btn-danger">{t("Delete my account", "احذف حسابي", "احذفي حسابي")}</button>
         <button type="button" className="btn btn-ghost" onClick={() => setConfirming(false)}>{t("No, go back", "لا، رجوع")}</button>

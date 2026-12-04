@@ -328,7 +328,8 @@ export async function sendAction(_prev: FormState, form: FormData): Promise<Form
   const lang = langOf(form);
   const user = await userOrRedirect(lang);
   const method = String(form.get("method")) as Application["method"];
-  if (!["site", "email", "word"].includes(method)) return { error: "bad_method" };
+  // Email is recorded only by the outreach send (sendOutreachAction), after the real send.
+  if (!["site", "word"].includes(method)) return { error: "bad_method" };
   try {
     await service.markSent(await getDb(), user, String(form.get("jobId")), method);
   } catch (error) {

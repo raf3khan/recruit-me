@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import type { User } from "@/lib/db/schema";
-import { PLAN_LIMITS } from "@/lib/plan-limits";
-import { packsCount, translator, type Lang } from "@/lib/i18n";
+import { OUTREACH_RULES, PLAN_LIMITS } from "@/lib/plan-limits";
+import { emailsCount, packsCount, translator, type Lang } from "@/lib/i18n";
 import type { AddressForm, CoverLetter } from "@/lib/tailoring/schemas";
 import { prepareAction, saveLetterAction, sendAction, skipAction, type FormState } from "../../../actions";
+import type { EmailPanel } from "@/lib/outreach/service";
+import { emailBlock, EmailFlow, EmailOption, SentEmail } from "./email-flow";
 
 function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -26,6 +28,9 @@ function Sheet({ label, onClose, children }: { label: string; onClose: () => voi
   );
 }
 
+/** Isolates a name inside a plain string (like <bdi>), so Latin names don't reorder Arabic text. */
+const iso = (s: string) => `\u2068${s}\u2069`;
+
 function SheetHead({ title, onClose, closeLabel }: { title: string; onClose: () => void; closeLabel: string }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
@@ -37,7 +42,7 @@ function SheetHead({ title, onClose, closeLabel }: { title: string; onClose: () 
   );
 }
 
-export function Paywall({ lang, addressForm, reason, onClose }: { lang: Lang; addressForm: AddressForm; reason: string; onClose: () => void }) {
+export function Paywall({ lang, addressForm, reason, onClose, kind = "packs" }: { lang: Lang; addressForm: AddressForm; reason: string; onClose: () => void; kind?: "packs" | "emails" }) {
   const t = translator(lang, addressForm);
   return (
     <Sheet label={t("Go Max", "الترقية")} onClose={onClose}>
@@ -45,10 +50,15 @@ export function Paywall({ lang, addressForm, reason, onClose }: { lang: Lang; ad
       <div className="hero-card" style={{ background: "var(--lilac)" }}>
         <b>{reason}</b>
         <span className="small">
-          {t(
-            `Max gives you ${packsCount("en", PLAN_LIMITS.plus.packs)} a month and sharper writing, for $13 a month.`,
-            `ماكس يعطيك ${packsCount("ar", PLAN_LIMITS.plus.packs)} بالشهر وكتابة أدق، بـ 13 دولار شهرياً.`,
-          )}
+          {kind === "emails"
+            ? t(
+                `Max gives you ${emailsCount("en", PLAN_LIMITS.plus.emails)} and ${packsCount("en", PLAN_LIMITS.plus.packs)} a month, for $13 a month.`,
+                `ماكس يعطيك ${emailsCount("ar", PLAN_LIMITS.plus.emails)} و${packsCount("ar", PLAN_LIMITS.plus.packs)} بالشهر، بـ 13 دولار شهرياً.`,
+              )
+            : t(
+                `Max gives you ${packsCount("en", PLAN_LIMITS.plus.packs)} a month and sharper writing, for $13 a month.`,
+                `ماكس يعطيك ${packsCount("ar", PLAN_LIMITS.plus.packs)} بالشهر وكتابة أدق، بـ 13 دولار شهرياً.`,
+              )}
         </span>
       </div>
       <Link className="btn btn-cta btn-block" href={`/${lang}/plans`}>
@@ -144,12 +154,16 @@ export function JobActions(props: {
   fullName: string;
   sent: boolean;
   resume: ReactNode;
+  /** Null when no mail sender is set up yet: the email option shows "coming soon". */
+  email: EmailPanel | null;
+  test: boolean;
+  companyKnown: boolean;
 }) {
-  const { lang, addressForm, jobId, jobUrl, company, letter, fullName, sent } = props;
+  const { lang, addressForm, jobId, jobUrl, company, letter, fullName, sent, email, test, plan } = props;
   const t = translator(lang, addressForm);
   const [tab, setTab] = useState<"resume" | "letter">("resume");
-  const [sheet, setSheet] = useState<null | "send" | "confirm" | "paywall">(null);
-  const [toast, setToast] = useState(false);
+  const [sheet, setSheet] = useState<null | "send" | "confirm" | "paywall" | "email">(null);
+  const [toast, setToast] = useState<false | string>(false);
   const confirmHeading = useRef<HTMLHeadingElement>(null);
   const [method, setMethod] = useState<Method>(jobUrl ? "site" : "word");
   const [sending, startSending] = useTransition();
@@ -166,13 +180,19 @@ export function JobActions(props: {
       else if (result?.error) setSendError(result.error);
       else {
         setSheet(null);
-        setToast(true);
+        setToast(t("Marked as sent. We'll remind you in 5 days.", "انسجل كمُرسل، ونذكّرك بعد 5 أيام."));
       }
     });
   };
 
   const confirm = (form: FormData) => {
     setSendError(null);
+    if (method === "email" && email) {
+      // Free at its monthly limit sees the paywall; nothing is looked up.
+      if (email.usage.left <= 0 && plan !== "plus" && email.draft?.status !== "draft") setSheet("paywall");
+      else setSheet("email");
+      return;
+    }
     if (method === "site" && jobUrl) {
       // Only opens the employer's page. Nothing is recorded until the candidate says they submitted.
       window.open(jobUrl, "_blank", "noopener");
@@ -257,6 +277,8 @@ export function JobActions(props: {
         </form>
       </div>
 
+      {email && <SentEmail lang={lang} addressForm={addressForm} panel={email} test={test} />}
+
       {sent ? (
         <div className="sticky-actions">
           <Link className="btn btn-ghost" href={`/${lang}/applications`}>{t("View in Applications", "شوفها في تقديماتي", "شوفيها في تقديماتي")}</Link>
@@ -288,7 +310,7 @@ export function JobActions(props: {
             <input type="hidden" name="lang" value={lang} />
             <input type="hidden" name="jobId" value={jobId} />
             <input type="hidden" name="method" value={method} />
-            <SheetHead title={t(`Send to ${company}`, `إرسال لـ ${company}`)} onClose={() => setSheet(null)} closeLabel={t("Close", "إغلاق")} />
+            <SheetHead title={props.companyKnown ? t(`Send to ${iso(company)}`, `إرسال إلى ${iso(company)}`) : t("Send your application", "أرسل طلبك", "أرسلي طلبك")} onClose={() => setSheet(null)} closeLabel={t("Close", "إغلاق")} />
             <p className="muted small">
               {t("Choose how to send. Nothing goes out until you confirm.", "اختر طريقة الإرسال. ما يطلع شي إلا لما تأكد.", "اختاري طريقة الإرسال. ما يطلع شي إلا لما تأكدين.")}
             </p>
@@ -308,22 +330,22 @@ export function JobActions(props: {
                 <span className="small muted" style={{ display: "block" }}>{t("and apply yourself", "وقدّم بنفسك", "وقدّمي بنفسك")}</span>
               </span>
             </button>
-            {/* Free gets 3 emails a month and Max 60 (PLAN_LIMITS) once emailing is built; until then it's shown as coming soon. */}
-            <button type="button" className="option" disabled aria-disabled="true">
-              <span className="oi"><Icon name="mail" /></span>
-              <span style={{ flex: 1 }}>
-                <b>{t("Email the hiring manager", "إيميل لمسؤول التوظيف")}</b>
-                <span className="small muted" style={{ display: "block" }}>{t("From your own inbox. Coming soon.", "من بريدك أنت. قريباً.")}</span>
-              </span>
-              <span className="tag">{t("Soon", "قريباً")}</span>
-            </button>
+            <EmailOption lang={lang} t={t} panel={email} plan={plan} pressed={method === "email"} onPick={() => setMethod("email")} />
             {sendError && <p className="error" role="alert">{sendError}</p>}
-            <button className="btn btn-cta btn-block" disabled={sending || method === "email"}>
-              <span className="ic">{sending ? <span className="spin" /> : <Icon name={method === "site" ? "ext" : "doc"} />}</span>
-              {method === "site" ? t("Open the company site", "افتح موقع الشركة", "افتحي موقع الشركة") : t("Download the files", "حمّل الملفات", "حمّلي الملفات")}
+            <button className="btn btn-cta btn-block" disabled={sending || (method === "email" && (!email || Boolean(emailBlock(email, plan))))}>
+              <span className="ic">{sending ? <span className="spin" /> : <Icon name={method === "site" ? "ext" : method === "email" ? "mail" : "doc"} />}</span>
+              {method === "site"
+                ? t("Open the company site", "افتح موقع الشركة", "افتحي موقع الشركة")
+                : method === "email"
+                  ? email?.draft?.status === "draft"
+                    ? t("Open the draft", "افتح المسودة", "افتحي المسودة")
+                    : t("Find a contact", "دوّر على جهة تواصل", "دوّري على جهة تواصل")
+                  : t("Download the files", "حمّل الملفات", "حمّلي الملفات")}
             </button>
             <p className="small muted">
-              {method === "site"
+              {method === "email"
+                ? t("Looking doesn't use your emails. Only sending does.", "البحث ما ينقص من رصيد إيميلاتك، الإرسال بس.")
+                : method === "site"
                 ? t("Nothing is recorded until you tell us you've submitted.", "ما نسجّل شي إلا لما تأكد إنك قدّمت.", "ما نسجّل شي إلا لما تأكدين إنك قدّمتِ.")
                 : t("We'll mark it as sent and remind you to follow up in 5 days.", "نسجّله كمُرسل ونذكّرك بالمتابعة بعد 5 أيام.")}
             </p>
@@ -373,13 +395,46 @@ export function JobActions(props: {
           </div>
         </div>
       )}
-      {toast && <div className="toast" role="status">{t("Marked as sent. We'll remind you in 5 days.", "انسجل كمُرسل، ونذكّرك بعد 5 أيام.")}</div>}
+      {sheet === "email" && email && (
+        <Sheet label={t("Email", "إيميل")} onClose={() => setSheet(null)}>
+          <EmailFlow
+            lang={lang}
+            addressForm={addressForm}
+            jobId={jobId}
+            company={company}
+            companyKnown={props.companyKnown}
+            jobUrl={jobUrl}
+            plan={plan}
+            panel={email}
+            test={test}
+            onClose={() => setSheet(null)}
+            onBackToMethods={(m) => {
+              if (m) setMethod(m);
+              setSheet("send");
+            }}
+            onPaywall={() => setSheet("paywall")}
+            onSent={(name) => {
+              setSheet(null);
+              setToast(
+                test
+                  ? t("Test mode: saved to the test outbox, not really sent.", "وضع الاختبار: انحفظ في الصندوق التجريبي وما انرسل فعلياً.")
+                  : t(
+                      `Sent to ${iso(name)}. We'll remind you to follow up in ${OUTREACH_RULES.followUpWorkingDays} working days.`,
+                      `انرسل إلى ${iso(name)}، ونذكّرك بالمتابعة بعد ${OUTREACH_RULES.followUpWorkingDays} أيام عمل.`,
+                    ),
+              );
+            }}
+          />
+        </Sheet>
+      )}
+      {toast && <div className="toast" role="status">{toast}</div>}
       {sheet === "paywall" && (
         <Paywall
           lang={lang}
           addressForm={addressForm}
           reason={t("You've used all your emails this month.", "استخدمت كل إيميلاتك هالشهر.", "استخدمتِ كل إيميلاتك هالشهر.")}
           onClose={() => setSheet(null)}
+          kind="emails"
         />
       )}
     </>
