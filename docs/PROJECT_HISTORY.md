@@ -95,6 +95,8 @@ The original ask (Nov 19) was a fully automated job board where a scheduled AI a
 - **No outreach to EU/UK employers (Rafay, 4 Dec):** Deliveroo, Delivery Hero and Roland Berger are marked `outreach: false`, and EU/UK addresses are dropped.
 - Contacts are keyed by the employer's website (set per board in `src/lib/feed/boards.ts`), or by company name when there is none. In test mode the mock finder only offers made-up `<company>.example` addresses.
 - The opt-out footer wording is a placeholder for the lawyer.
+- Each sent email leaves a small record with no address or user id (token, hashes, masked address) so the recipient's opt-out link keeps working, and the 3-candidates cap still counts, after the candidate deletes their account. Outside test mode the opt-out link is built only from `APP_URL`; without it the email option stays off.
+- Open for Rafay: the draft check flags numbers but not skills in free text; the design-system options are in `docs/loop/2026-12-04-hiring-contact-email/design-system-options.md`.
 
 ## AI model
 
